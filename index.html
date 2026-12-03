@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SVP · Sistema Vida para o Propósito</title>
+<meta name="theme-color" content="#1f2a37">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --azul:#2EA3DD; --laranja:#F39200; --vermelho:#E2231A; --verde:#8BBF2A;
+  --tinta:#1f2a37; --tinta2:#4b5563; --tinta3:#8a94a3; --linha:#e6e8ec; --fundo:#f6f5f2; --card:#fff;
+  --ok:#2f8f5b; --aviso:#b7791f; --raio:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fundo);color:var(--tinta);font:15px/1.5 Inter,system-ui,sans-serif}
+a{color:inherit}
+h1,h2,h3{margin:0 0 .5em;line-height:1.2}
+h1{font:600 26px/1.2 Fraunces,Georgia,serif}
+h2{font:600 20px/1.25 Fraunces,Georgia,serif}
+h3{font-size:15px;font-weight:600}
+.muted{color:var(--tinta3)} .small{font-size:13px}
+.topo{position:sticky;top:0;z-index:20;background:var(--tinta);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 18px;flex-wrap:wrap}
+.marca{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.3px;text-decoration:none}
+.marca small{font-weight:400;opacity:.7;font-size:12px}
+.nav{display:flex;gap:4px;flex-wrap:wrap;margin-left:auto}
+.nav a{color:#fff;text-decoration:none;padding:7px 12px;border-radius:999px;font-size:14px;opacity:.85}
+.nav a.ativo,.nav a:hover{background:rgba(255,255,255,.14);opacity:1}
+main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
+.card{background:var(--card);border:1px solid var(--linha);border-radius:var(--raio);padding:18px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.linha{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.espaco{justify-content:space-between}
+.btn{border:0;border-radius:10px;padding:9px 16px;font:600 14px Inter,sans-serif;cursor:pointer;background:var(--tinta);color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.sec{background:#fff;color:var(--tinta);border:1px solid var(--linha)}
+.btn.verde{background:var(--ok)} .btn.perigo{background:#fff;color:#b42318;border:1px solid #f3c7c3}
+.btn.mini{padding:5px 10px;font-size:13px}
+label{display:block;font-size:13px;font-weight:600;color:var(--tinta2);margin:10px 0 4px}
+input,select,textarea{width:100%;font:15px Inter,sans-serif;padding:9px 11px;border:1px solid #d6d9de;border-radius:10px;background:#fff;color:var(--tinta)}
+textarea{min-height:84px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:#93c5fd}
+.check{display:flex;gap:8px;align-items:flex-start;font-weight:400;color:var(--tinta)}
+.check input{width:auto;margin-top:4px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#eef0f3;color:var(--tinta2)}
+.chip.ok{background:#e5f4e4;color:#24663f}.chip.aviso{background:#fdf1dc;color:#8a5a10}.chip.az{background:#e3f2fb;color:#155e86}
+.abas{display:flex;gap:4px;border-bottom:1px solid var(--linha);margin:16px 0 18px;overflow-x:auto}
+.abas a{padding:9px 14px;text-decoration:none;color:var(--tinta2);font-weight:600;font-size:14px;border-bottom:2px solid transparent;white-space:nowrap}
+.abas a.ativo{color:var(--tinta);border-color:var(--tinta)}
+.layout-ficha{display:grid;grid-template-columns:1fr 270px;gap:18px;align-items:start}
+.layout-ficha.sem-painel{grid-template-columns:1fr}
+@media(max-width:900px){.layout-ficha{grid-template-columns:1fr}.painel-fam{order:-1}}
+.painel-fam{position:sticky;top:70px;font-size:12.5px}
+.painel-fam .item{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--linha);cursor:pointer}
+.painel-fam .det{background:#f8f9fb;border-radius:8px;padding:8px 10px;margin:4px 0 6px;display:none}
+.painel-fam .det.aberto{display:block}
+.lista-pessoas .pessoa{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:6px}
+.lista-pessoas .pessoa.mor{grid-template-columns:1.6fr 1fr .8fr .8fr 1.2fr auto}
+@media(max-width:700px){.lista-pessoas .pessoa,.lista-pessoas .pessoa.mor{grid-template-columns:1fr 1fr}}
+.secao{margin-top:22px;padding-top:4px}
+.secao>h3{display:flex;align-items:center;gap:8px}
+.pill-grupo{width:10px;height:10px;border-radius:50%;display:inline-block}
+.roda-wrap{display:grid;grid-template-columns:minmax(280px,460px) 1fr;gap:22px;align-items:start}
+@media(max-width:860px){.roda-wrap{grid-template-columns:1fr}}
+.roda svg{width:100%;height:auto;display:block}
+.notas-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 16px}
+.nota-linha{display:grid;grid-template-columns:1fr 120px 28px;gap:8px;align-items:center;font-size:13.5px;padding:3px 0}
+.nota-linha input[type=range]{padding:0}
+.area-sel{cursor:pointer;border:1px solid var(--linha);border-radius:10px;padding:7px 10px;font-size:13.5px;display:flex;gap:8px;align-items:center;background:#fff}
+.area-sel.on{border-color:var(--tinta);box-shadow:inset 0 0 0 1px var(--tinta);font-weight:600}
+.foco{border-left:5px solid var(--tinta)}
+.tabela{width:100%;border-collapse:collapse;font-size:14px}
+.tabela td,.tabela th{padding:9px 8px;border-bottom:1px solid var(--linha);text-align:left;vertical-align:top}
+.tabela th{font-size:12px;color:var(--tinta3);text-transform:uppercase;letter-spacing:.4px}
+.coachee-card{cursor:pointer;transition:.15s} .coachee-card:hover{border-color:#c5cad3;transform:translateY(-1px)}
+.barra{height:7px;background:#eceef1;border-radius:9px;overflow:hidden}.barra>i{display:block;height:100%;background:var(--ok)}
+.modal-fundo{position:fixed;inset:0;background:rgba(17,24,39,.45);display:flex;align-items:flex-start;justify-content:center;padding:5vh 14px;z-index:50;overflow:auto}
+.modal{background:#fff;border-radius:16px;max-width:720px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 18px;border-radius:10px;z-index:99;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.chat{display:flex;flex-direction:column;height:min(70vh,640px)}
+.chat .msgs{flex:1;overflow:auto;padding:6px 2px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:85%;padding:10px 13px;border-radius:14px;white-space:pre-wrap;font-size:14.5px}
+.msg.user{align-self:flex-end;background:var(--tinta);color:#fff;border-bottom-right-radius:4px}
+.msg.assistant{align-self:flex-start;background:#f1f2f4;border-bottom-left-radius:4px}
+.chat form{display:flex;gap:8px;margin-top:10px}
+.chat textarea{min-height:46px;height:46px}
+.bib-item{display:flex;flex-direction:column;gap:6px}
+.bib-item .tit{font-weight:700}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.fotos figure{margin:0}.fotos img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#eee}
+.fotos figcaption{font-size:12px;color:var(--tinta3);margin-top:4px;text-align:center}
+.aviso-box{background:#fff8e6;border:1px solid #f5dca6;border-radius:12px;padding:12px 14px;font-size:14px}
+.info-box{background:#eef6fc;border:1px solid #cfe6f6;border-radius:12px;padding:12px 14px;font-size:14px}
+.passo{white-space:pre-wrap;line-height:1.65}
+.centro{max-width:420px;margin:8vh auto}
+.logo-roda{width:34px;height:34px}
+.vazio{text-align:center;padding:30px 10px;color:var(--tinta3)}
+.oculto{display:none!important}
+</style>
+</head>
+<body>
+<div id="app"><div class="centro muted">Carregando…</div></div>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://lrmagkeylspfjkbqdjcb.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxybWFna2V5bHNwZmprYnFkamNiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNTMyMTUsImV4cCI6MjExMTgyOTIxNX0.ckeqhsugJEu96lKVwHsKdA706b59HJOWtHisdddUuDY';
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+/* ================= Roda VP ================= */
+const GRUPOS = [
+  { id:'pessoal', nome:'Pessoal', cor:'#2EA3DD', areas:['saude','intelectual','emocional'] },
+  { id:'profissional', nome:'Profissional', cor:'#F39200', areas:['carreira','financeiro','social_contrib'] },
+  { id:'relacionamentos', nome:'Relacionamentos', cor:'#E2231A', areas:['amor','familia','vida_social'] },
+  { id:'qualidade', nome:'Qualidade de Vida', cor:'#8BBF2A', areas:['diversao','felicidade','espiritualidade'] },
+];
+const AREAS = {
+  saude:'Saúde', intelectual:'Intelectual', emocional:'Equilíbrio Emocional',
+  carreira:'Carreira', financeiro:'Recursos Financeiros', social_contrib:'Contribuição Social',
+  amor:'Amor', familia:'Família', vida_social:'Vida Social',
+  diversao:'Diversão', felicidade:'Felicidade', espiritualidade:'Espiritualidade',
+};
+const ORDEM = GRUPOS.flatMap(g => g.areas);
+const corDa = a => GRUPOS.find(g => g.areas.includes(a))?.cor || '#999';
+const grupoDa = a => GRUPOS.find(g => g.areas.includes(a))?.nome || '';
+const MOMENTOS = { inicial:'Inicial', intermediaria:'Intermediária', final:'Final', extra:'Extra' };
+
+function rodaSVG(notas = {}, opt = {}) {
+  const S = 520, C = S/2, R = 205, r0 = 22, band = 34;
+  const sel = opt.selecionadas || [];
+  const ang = d => (d - 90) * Math.PI/180;
+  const pt = (rad, deg) => [C + rad*Math.cos(ang(deg)), C + rad*Math.sin(ang(deg))];
+  const arco = (rIn, rOut, a0, a1) => {
+    const [x0,y0]=pt(rOut,a0),[x1,y1]=pt(rOut,a1),[x2,y2]=pt(rIn,a1),[x3,y3]=pt(rIn,a0);
+    return `M${x0},${y0} A${rOut},${rOut} 0 0 1 ${x1},${y1} L${x2},${y2} A${rIn},${rIn} 0 0 0 ${x3},${y3} Z`;
+  };
+  const rN = n => r0 + (R - r0) * (n/10);
+  let s = `<svg viewBox="0 0 ${S} ${S}" xmlns="http://www.w3.org/2000/svg" font-family="Inter,sans-serif">`;
+  // faixa externa por grupo
+  GRUPOS.forEach((g, gi) => {
+    s += `<path d="${arco(R+2, R+2+band, gi*90+0.4, gi*90+89.6)}" fill="${g.cor}"/>`;
+  });
+  // fatias
+  ORDEM.forEach((a, i) => {
+    const a0 = i*30, a1 = a0+30, cor = corDa(a);
+    const n = Number(notas[a] || 0);
+    if (n > 0) s += `<path d="${arco(r0, rN(n), a0, a1)}" fill="${cor}" fill-opacity="${sel.includes(a)?0.85:0.55}"/>`;
+    if (opt.comparar && opt.comparar[a]) {
+      const m = Number(opt.comparar[a]);
+      const [x0,y0]=pt(rN(m),a0),[x1,y1]=pt(rN(m),a1);
+      s += `<path d="M${x0},${y0} A${rN(m)},${rN(m)} 0 0 1 ${x1},${y1}" stroke="#1f2a37" stroke-width="2.5" stroke-dasharray="5 4" fill="none"/>`;
+    }
+    s += `<path d="${arco(r0, R, a0, a1)}" fill="transparent" stroke="${sel.includes(a)?'#1f2a37':'none'}" stroke-width="${sel.includes(a)?3:0}" data-area="${a}" style="cursor:${opt.clicavel?'pointer':'default'}"><title>${AREAS[a]}${n? ': '+n : ''}</title></path>`;
+    // rótulo na faixa
+    const mid = a0 + 15, rl = R + 2 + band/2;
+    const [lx, ly] = pt(rl, mid);
+    let rot = mid; if (mid > 90 && mid < 270) rot = mid + 180;
+    const txt = AREAS[a].toUpperCase();
+    const fs = txt.length > 16 ? 8.6 : 10;
+    s += `<text x="${lx}" y="${ly}" fill="#fff" font-size="${fs}" font-weight="600" text-anchor="middle" dominant-baseline="central" transform="rotate(${rot} ${lx} ${ly})" style="pointer-events:none">${txt}</text>`;
+  });
+  // anéis
+  for (let k=1;k<=10;k++) s += `<circle cx="${C}" cy="${C}" r="${rN(k)}" fill="none" stroke="#d5d9df" stroke-width="${k===10?1.5:0.8}"/>`;
+  for (let i=0;i<12;i++){ const [x,y]=pt(R,i*30); s += `<line x1="${C}" y1="${C}" x2="${x}" y2="${y}" stroke="${i%3===0?'#9aa3ae':'#d5d9df'}" stroke-width="${i%3===0?1.4:0.8}"/>`; }
+  for (let k=1;k<=10;k++){ const [x,y]=pt(rN(k)-7, 4); s += `<text x="${x}" y="${y}" font-size="9" fill="#8a94a3" text-anchor="middle" dominant-baseline="central">${k}</text>`; }
+  s += `<circle cx="${C}" cy="${C}" r="${r0}" fill="#fff" stroke="#d5d9df"/>`;
+  s += `<text x="${C}" y="${C}" font-size="10" font-weight="700" fill="#1f2a37" text-anchor="middle" dominant-baseline="central">VP</text>`;
+  s += `</svg>`;
+  return s;
+}
+
+/* ================= utilidades ================= */
+const $ = (sel, el=document) => el.querySelector(sel);
+const $$ = (sel, el=document) => [...el.querySelectorAll(sel)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtData = d => d ? new Date(d + (String(d).length===10?'T12:00:00':'')).toLocaleDateString('pt-BR') : '';
+const idadeDe = (dn) => { if(!dn) return null; const n=new Date(dn+'T12:00:00'), h=new Date(); let i=h.getFullYear()-n.getFullYear(); const m=h.getMonth()-n.getMonth(); if(m<0||(m===0&&h.getDate()<n.getDate())) i--; return i; };
+const idadeFam = f => f.data_nascimento ? idadeDe(f.data_nascimento) : (f.idade ?? null);
+const soDig = s => String(s||'').replace(/\D/g,'');
+function toast(msg, ms=2600){ const t=document.createElement('div'); t.className='toast'; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(), ms); }
+function erro(e){ console.error(e); toast('Erro: ' + (e?.message || e?.erro || e)); }
+const store = { get(k){ try{return localStorage.getItem(k)}catch{return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch{} } };
+function modal(html, onMount){
+  const f=document.createElement('div'); f.className='modal-fundo';
+  f.innerHTML=`<div class="modal">${html}</div>`;
+  f.addEventListener('click', e=>{ if(e.target===f || e.target.closest('[data-fechar]')) f.remove(); });
+  document.body.appendChild(f); onMount && onMount(f.firstElementChild, ()=>f.remove()); return f;
+}
+const linkConvite = token => `${location.origin}${location.pathname}#/convite/${token}`;
+async function chamar(fn, body){
+  const { data, error } = await sb.functions.invoke(fn, { body });
+  if (error) { let msg = error.message; try { const j = await error.context.json(); msg = j.erro || msg; } catch {} throw new Error(msg); }
+  if (data?.erro) throw new Error(data.erro);
+  return data;
+}
+
+/* ================= estado e rotas ================= */
+const S = { user:null, perfil:null };
+const app = $('#app');
+const rota = () => location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+
+async function carregarSessao(){
+  const { data:{ session } } = await sb.auth.getSession();
+  S.user = session?.user || null; S.perfil = null;
+  if (S.user) { const { data } = await sb.from('profiles').select('*').eq('id', S.user.id).maybeSingle(); S.perfil = data; }
+}
+sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_OUT'){ S.user=null; S.perfil=null; render(); } });
+window.addEventListener('hashchange', render);
+
+function topo(itens){
+  const r = rota()[0] || '';
+  return `<header class="topo">
+    <a class="marca" href="#/"><img class="logo-roda" src="icon.svg" alt=""><span>SVP<br><small>Sistema Vida para o Propósito</small></span></a>
+    <nav class="nav">${itens.map(([h,t])=>`<a href="#/${h}" class="${r===h.split('/')[0]?'ativo':''}">${t}</a>`).join('')}
+    <a href="#" id="sair">Sair</a></nav></header>`;
+}
+function ligarSair(){ $('#sair')?.addEventListener('click', async e=>{ e.preventDefault(); await sb.auth.signOut(); location.hash='#/'; }); }
+
+async function render(){
+  const r = rota();
+  if (r[0]==='convite') return telaConvite(r[1]);
+  if (!S.user) return telaLogin();
+  if (!S.perfil) { app.innerHTML = `<div class="centro card">Seu acesso ainda não está vinculado. Fale com o seu coach.<br><br><button class="btn sec" id="sair2">Sair</button></div>`; $('#sair2').onclick=()=>sb.auth.signOut(); return; }
+  if (S.perfil.papel === 'coach') return rotasCoach(r);
+  return rotasCoachee(r);
+}
+
+/* ================= login / setup / convite ================= */
+async function telaLogin(){
+  app.innerHTML = `<div class="centro"><div class="card"><div class="linha" style="margin-bottom:10px"><img class="logo-roda" src="icon.svg" alt=""><div><b>SVP</b><div class="small muted">Sistema Vida para o Propósito</div></div></div><div id="caixa">Carregando…</div></div></div>`;
+  let st = { coach_existe:true };
+  try { st = await chamar('svp-auth', { acao:'status' }); } catch(e){}
+  const caixa = $('#caixa');
+  if (!st.coach_existe) {
+    caixa.innerHTML = `<h2>Configurar conta do coach</h2><p class="small muted">Primeiro acesso. Crie a conta do coach: ela é a única com acesso administrativo.</p>
+    <form id="f"><label>Seu nome</label><input name="nome" required><label>E-mail</label><input name="email" type="email" required autocomplete="email"><label>Crie uma senha (mín. 8 caracteres)</label><input name="password" type="password" minlength="8" required autocomplete="new-password"><br><br><button class="btn">Criar conta do coach</button></form>`;
+    $('#f').onsubmit = async e => { e.preventDefault(); const f=Object.fromEntries(new FormData(e.target)); try{ await chamar('svp-auth',{acao:'setup',...f}); await sb.auth.signInWithPassword({email:f.email,password:f.password}); await carregarSessao(); location.hash='#/coachees'; render(); }catch(x){erro(x)} };
+    return;
+  }
+  caixa.innerHTML = `<h2>Entrar</h2><form id="f"><label>E-mail</label><input name="email" type="email" required autocomplete="email"><label>Senha</label><input name="password" type="password" required autocomplete="current-password"><br><br><button class="btn" style="width:100%;justify-content:center">Entrar</button></form>
+  <p class="small muted" style="margin-top:14px">Esqueceu a senha? <a href="#" id="esq">Recuperar (coach)</a>. Coachee: peça um novo link ao seu coach.</p>`;
+  $('#f').onsubmit = async e => { e.preventDefault(); const f=Object.fromEntries(new FormData(e.target)); const { error } = await sb.auth.signInWithPassword(f); if(error) return toast('E-mail ou senha incorretos.'); await carregarSessao(); location.hash='#/'; render(); };
+  $('#esq').onclick = async e => { e.preventDefault(); const email = $('[name=email]').value; if(!email) return toast('Digite seu e-mail acima.'); const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin+location.pathname+'#/nova-senha' }); error? erro(error) : toast('Enviamos um link de recuperação para o seu e-mail.', 4000); };
+}
+
+async function telaConvite(token){
+  app.innerHTML = `<div class="centro"><div class="card" id="caixa">Carregando convite…</div></div>`;
+  const caixa = $('#caixa');
+  let info; try { info = await chamar('svp-auth', { acao:'convite_info', token }); } catch(e){ caixa.innerHTML = `<h2>Convite</h2><p>${esc(e.message)}</p>`; return; }
+  if (info.ativado) { caixa.innerHTML = `<h2>Olá, ${esc(info.nome.split(' ')[0])}!</h2><p>Seu acesso já está ativo. Entre com seu e-mail e senha.</p><a class="btn" href="#/">Entrar</a>`; return; }
+  caixa.innerHTML = `<div class="linha" style="margin-bottom:10px"><img class="logo-roda" src="icon.svg" alt=""><b>SVP · Sistema Vida para o Propósito</b></div>
+  <h2>Bem-vindo(a), ${esc(info.nome.split(' ')[0])}!</h2>
+  <p class="small">Aqui você vai acompanhar o seu processo de coaching: seu progresso, suas tarefas e as explicações das ferramentas. Crie seu acesso:</p>
+  <form id="f"><label>E-mail</label><input name="email" type="email" required value="${esc(info.email)}"><label>Crie uma senha (mín. 8 caracteres)</label><input name="password" type="password" minlength="8" required autocomplete="new-password"><br><br><button class="btn" style="width:100%;justify-content:center">Ativar meu acesso</button></form>`;
+  $('#f').onsubmit = async e => { e.preventDefault(); const f=Object.fromEntries(new FormData(e.target)); try{ await chamar('svp-auth',{acao:'convite',token,...f}); await sb.auth.signInWithPassword({email:f.email.trim().toLowerCase(),password:f.password}); await carregarSessao(); location.hash='#/inicio'; render(); }catch(x){erro(x)} };
+}
+
+async function telaNovaSenha(){
+  app.innerHTML = topo([['coachees','Coachees']]) + `<main><div class="centro card"><h2>Nova senha</h2><form id="f"><label>Nova senha (mín. 8)</label><input name="p" type="password" minlength="8" required><br><br><button class="btn">Salvar</button></form></div></main>`;
+  ligarSair();
+  $('#f').onsubmit = async e => { e.preventDefault(); const { error } = await sb.auth.updateUser({ password: e.target.p.value }); error?erro(error):(toast('Senha alterada.'), location.hash='#/'); };
+}
+
+/* ================= COACH ================= */
+const NAV_COACH = [['coachees','Coachees'],['biblioteca/ferramenta','Biblioteca'],['abacuque','Abacuque']];
+
+async function rotasCoach(r){
+  if (r[0]==='nova-senha') return telaNovaSenha();
+  if (!r[0] || r[0]==='inicio') { location.hash = '#/coachees'; return; }
+  app.innerHTML = topo(NAV_COACH) + `<main id="m"><div class="muted">Carregando…</div></main>`; ligarSair();
+  const m = $('#m');
+  try {
+    if (r[0]==='coachees') return await coachLista(m);
+    if (r[0]==='novo') return await coachCadastro(m, null);
+    if (r[0]==='c') return await coachFicha(m, r[1], r[2] || 'estado', r[3]);
+    if (r[0]==='biblioteca') return await coachBiblioteca(m, r[1] || 'ferramenta');
+    if (r[0]==='abacuque') return await chatAbacuque(m, null, true);
+    m.innerHTML = '<div class="vazio">Página não encontrada.</div>';
+  } catch(e){ erro(e); }
+}
+
+async function coachLista(m){
+  const { data: cs, error } = await sb.from('coachees').select('id,nome,status,total_sessoes,whatsapp,user_id,sessoes(numero,status)').order('created_at',{ascending:false});
+  if (error) throw error;
+  const ativos = cs.filter(c=>c.status!=='encerrado'), enc = cs.filter(c=>c.status==='encerrado');
+  const card = c => { const fin = (c.sessoes||[]).filter(s=>s.status==='finalizada').length; const aberta=(c.sessoes||[]).some(s=>s.status==='aberta'); const pct=Math.min(100,Math.round(fin/c.total_sessoes*100));
+    return `<div class="card coachee-card" data-id="${c.id}"><div class="linha espaco"><h3 style="margin:0">${esc(c.nome)}</h3>${aberta?'<span class="chip aviso">Em sessão</span>':c.status==='encerrado'?'<span class="chip ok">Encerrado</span>':c.status==='cadastro'?'<span class="chip">Cadastro</span>':'<span class="chip az">Em andamento</span>'}</div>
+    <div class="small muted" style="margin:6px 0 8px">Sessão ${fin} de ${c.total_sessoes} · ${c.user_id?'acesso ativo':'acesso não ativado'}</div><div class="barra"><i style="width:${pct}%"></i></div></div>`; };
+  m.innerHTML = `<div class="linha espaco"><h1>Coachees</h1><a class="btn" href="#/novo">+ Novo coachee</a></div>
+    ${cs.length? '' : `<div class="card vazio">Nenhum coachee ainda. Comece pelo cadastro e pela anamnese.<br><br><a class="btn" href="#/novo">Cadastrar o primeiro coachee</a></div>`}
+    <div class="grid g3">${ativos.map(card).join('')}</div>
+    ${enc.length?`<h2 style="margin-top:28px">Processos encerrados</h2><div class="grid g3">${enc.map(card).join('')}</div>`:''}`;
+  $$('.coachee-card', m).forEach(el=>el.onclick=()=>location.hash='#/c/'+el.dataset.id);
+}
+
+/* ---------- Cadastro e anamnese ---------- */
+function pessoaHTML(tipo, f={}){
+  const mor = tipo==='morador';
+  return `<div class="pessoa ${mor?'mor':''}" data-tipo="${tipo}">
+    <div><label>Nome</label><input data-k="nome" value="${esc(f.nome)}"></div>
+    ${mor?`<div><label>Parentesco / relação</label><input data-k="parentesco" list="parentescos" value="${esc(f.parentesco)}" placeholder="ex.: tio, prima, amigo"></div>`:''}
+    <div><label>Nascimento</label><input data-k="data_nascimento" type="date" value="${esc(f.data_nascimento)}"></div>
+    <div><label>Idade</label><input data-k="idade" type="number" min="0" max="120" value="${esc(f.data_nascimento?idadeDe(f.data_nascimento):f.idade)}"></div>
+    ${mor?`<div><label>Nível de relacionamento</label><select data-k="relacionamento">${['','Muito próximo','Próximo','Neutro','Distante','Conflituoso'].map(o=>`<option ${f.relacionamento===o?'selected':''}>${o}</option>`).join('')}</select></div>`:''}
+    <div><button type="button" class="btn sec mini rm" title="Remover">✕</button></div></div>`;
+}
+function blocoPessoas(tipo, titulo, lista, addTxt){
+  return `<div class="secao" data-bloco="${tipo}"><h3>${titulo}</h3><div class="lista-pessoas">${lista.map(f=>pessoaHTML(tipo,f)).join('')}</div><button type="button" class="btn sec mini add" data-tipo="${tipo}">+ ${addTxt}</button></div>`;
+}
+
+async function coachCadastro(m, id){
+  let c = { nome:'', canais:['whatsapp'], total_sessoes:12 }, fam = [];
+  if (id) {
+    const [{ data: cc, error }, { data: ff }] = await Promise.all([sb.from('coachees').select('*').eq('id', id).single(), sb.from('familiares').select('*').eq('coachee_id', id)]);
+    if (error) throw error; c = cc; fam = ff || [];
+  }
+  const de = t => fam.filter(f=>f.tipo===t);
+  const ordenaFilhos = l => [...l].sort((a,b)=>(idadeFam(b)??-1)-(idadeFam(a)??-1));
+  const pai = de('pai')[0]||{}, mae = de('mae')[0]||{}, conj = de('conjuge')[0]||{};
+  const casado = ['Casado(a)','União estável'].includes(c.estado_civil);
+  const html = `
+  ${id?'':'<h1>Novo coachee</h1><p class="muted">Cadastro e anamnese. Ao salvar, a aba Estado Atual abre automaticamente com a Roda VP.</p>'}
+  <form id="fc" class="card">
+    <h2>Dados pessoais</h2>
+    <div class="grid g2">
+      <div><label>Nome completo *</label><input name="nome" required value="${esc(c.nome)}"></div>
+      <div class="grid" style="grid-template-columns:1fr 90px"><div><label>Data de nascimento</label><input name="data_nascimento" type="date" value="${esc(c.data_nascimento)}"></div><div><label>Idade</label><input id="idadeC" disabled value="${esc(idadeDe(c.data_nascimento)??'')}"></div></div>
+      <div><label>Telefone</label><input name="telefone" value="${esc(c.telefone)}" inputmode="tel"></div>
+      <div><label>WhatsApp</label><input name="whatsapp" value="${esc(c.whatsapp)}" inputmode="tel" placeholder="(21) 99999-9999"></div>
+      <div><label>E-mail</label><input name="email" type="email" value="${esc(c.email)}"></div>
+      <div><label>Receber o link de acesso por</label><div class="linha" style="padding-top:6px">${['whatsapp','email','sms'].map(k=>`<label class="check" style="margin:0"><input type="checkbox" name="canais" value="${k}" ${(c.canais||[]).includes(k)?'checked':''}> ${k==='sms'?'SMS':k==='email'?'E-mail':'WhatsApp'}</label>`).join('')}</div></div>
+    </div>
+
+    <h2 class="secao">Processo</h2>
+    <div class="grid g2">
+      <div><label>Tipo de processo</label><select name="tipo_processo">${['Pessoal','Empresarial','Pessoal e empresarial'].map(o=>`<option ${c.tipo_processo===o?'selected':''}>${o}</option>`).join('')}</select></div>
+      <div><label>Número de sessões previstas</label><input name="total_sessoes" type="number" min="1" max="30" value="${esc(c.total_sessoes||12)}"></div>
+      <div><label>Empresa (se empresarial)</label><input name="empresa" value="${esc(c.empresa)}"></div>
+      <div><label>Cargo</label><input name="cargo" value="${esc(c.cargo)}"></div>
+    </div>
+    <label>Por que procurou o coaching? (nas palavras dele)</label><textarea name="motivo">${esc(c.motivo)}</textarea>
+
+    <h2 class="secao">Família e moradia</h2>
+    <div class="grid g2">
+      <div class="card" style="padding:12px" data-unico="pai"><h3>Pai</h3><div class="lista-pessoas">${pessoaHTML('pai',pai).replace('<button type="button" class="btn sec mini rm" title="Remover">✕</button>','')}</div></div>
+      <div class="card" style="padding:12px" data-unico="mae"><h3>Mãe</h3><div class="lista-pessoas">${pessoaHTML('mae',mae).replace('<button type="button" class="btn sec mini rm" title="Remover">✕</button>','')}</div></div>
+    </div>
+    <div class="grid g2" style="margin-top:6px">
+      <div><label>Estado civil</label><select name="estado_civil" id="ec">${['','Solteiro(a)','Casado(a)','União estável','Divorciado(a)','Viúvo(a)'].map(o=>`<option ${c.estado_civil===o?'selected':''}>${o}</option>`).join('')}</select></div>
+      <div><label>Tem irmãos?</label><select name="tem_irmaos" id="ti"><option value="">—</option><option value="true" ${c.tem_irmaos===true?'selected':''}>Sim</option><option value="false" ${c.tem_irmaos===false?'selected':''}>Não</option></select></div>
+      <div><label>Tem filhos?</label><select name="tem_filhos" id="tf"><option value="">—</option><option value="true" ${c.tem_filhos===true?'selected':''}>Sim</option><option value="false" ${c.tem_filhos===false?'selected':''}>Não</option></select></div>
+      <div><label>Mora sozinho?</label><select name="mora_sozinho" id="ms"><option value="">—</option><option value="true" ${c.mora_sozinho===true?'selected':''}>Sim</option><option value="false" ${c.mora_sozinho===false?'selected':''}>Não</option></select></div>
+    </div>
+    <div id="b-conj" class="card ${casado?'':'oculto'}" style="padding:12px;margin-top:14px" data-unico="conjuge"><h3>Cônjuge</h3><div class="lista-pessoas">${pessoaHTML('conjuge',conj).replace('<button type="button" class="btn sec mini rm" title="Remover">✕</button>','')}</div></div>
+    <div id="b-irm" class="${c.tem_irmaos?'':'oculto'}">${blocoPessoas('irmao','Irmãos <span class="small muted">(o painel mostra quem é mais velho ou mais novo)</span>', de('irmao'), 'Adicionar irmão')}</div>
+    <div id="b-fil" class="${c.tem_filhos?'':'oculto'}">${blocoPessoas('filho','Filhos <span class="small muted">(ordenados do mais velho para o mais novo)</span>', ordenaFilhos(de('filho')), 'Adicionar filho')}</div>
+    <div id="b-mor" class="${c.mora_sozinho===false?'':'oculto'}">${blocoPessoas('morador','Quem mora na mesma casa <span class="small muted">(parentes, amigos…)</span>', de('morador'), 'Adicionar morador')}<p class="small muted" id="totCasa"></p></div>
+    <datalist id="parentescos">${['Pai','Mãe','Cônjuge','Filho(a)','Irmão(ã)','Avô/Avó','Tio(a)','Primo(a)','Sobrinho(a)','Cunhado(a)','Sogro(a)','Amigo(a)','Outro'].map(o=>`<option>${o}</option>`).join('')}</datalist>
+
+    <h2 class="secao">Visão de futuro</h2>
+    <label>O que ele pensa do próprio futuro</label><textarea name="visao_pensa">${esc(c.visao_pensa)}</textarea>
+    <label>O que ele espera do futuro</label><textarea name="visao_espera">${esc(c.visao_espera)}</textarea>
+    <label>Onde ele quer chegar</label><textarea name="visao_chegar">${esc(c.visao_chegar)}</textarea>
+
+    <h2 class="secao">Consentimento (LGPD)</h2>
+    <label class="check"><input type="checkbox" name="consentimento_lgpd" ${c.consentimento_lgpd?'checked':''}> O coachee autorizou o registro dos dados pessoais e familiares para uso exclusivo no processo de coaching.</label>
+    <label class="check"><input type="checkbox" name="consentimento_fotos" ${c.consentimento_fotos?'checked':''}> O coachee autorizou as fotos ao fim de cada sessão (acompanhamento visual, entregues a ele no encerramento).</label>
+    <br><div class="linha"><button class="btn verde" id="salvar">${id?'Salvar alterações':'Salvar cadastro e abrir Estado Atual →'}</button>${id?'':'<a class="btn sec" href="#/coachees">Cancelar</a>'}</div>
+  </form>`;
+  m.innerHTML = html;
+  const f = $('#fc', m);
+  const tog = (sel, bloco, cond) => { $(sel,f).onchange = () => $(bloco,f).classList.toggle('oculto', !cond($(sel,f).value)); };
+  tog('#ec','#b-conj', v=>['Casado(a)','União estável'].includes(v));
+  tog('#ti','#b-irm', v=>v==='true'); tog('#tf','#b-fil', v=>v==='true'); tog('#ms','#b-mor', v=>v==='false');
+  f.querySelector('[name=data_nascimento]').onchange = e => $('#idadeC',f).value = idadeDe(e.target.value) ?? '';
+  const atualTot = () => { const n = $$('#b-mor .pessoa', f).length; $('#totCasa',f).textContent = n ? `Total de pessoas na casa (com o coachee): ${n+1}` : ''; };
+  f.addEventListener('click', e => {
+    if (e.target.classList.contains('add')) { const t=e.target.dataset.tipo; e.target.previousElementSibling.insertAdjacentHTML('beforeend', pessoaHTML(t)); atualTot(); }
+    if (e.target.classList.contains('rm')) { e.target.closest('.pessoa').remove(); atualTot(); }
+  });
+  f.addEventListener('change', e => { if (e.target.dataset.k==='data_nascimento') { const i = e.target.closest('.pessoa').querySelector('[data-k=idade]'); i.value = idadeDe(e.target.value) ?? ''; } });
+  atualTot();
+
+  f.onsubmit = async e => {
+    e.preventDefault(); $('#salvar',f).disabled = true;
+    try {
+      const fd = new FormData(f);
+      const bool = v => v==='true'?true:v==='false'?false:null;
+      const dados = {
+        nome: fd.get('nome').trim(), data_nascimento: fd.get('data_nascimento')||null, telefone: fd.get('telefone'), whatsapp: fd.get('whatsapp'), email: fd.get('email'),
+        canais: fd.getAll('canais'), tipo_processo: fd.get('tipo_processo'), total_sessoes: Number(fd.get('total_sessoes')||12), empresa: fd.get('empresa'), cargo: fd.get('cargo'), motivo: fd.get('motivo'),
+        estado_civil: fd.get('estado_civil')||null, tem_irmaos: bool(fd.get('tem_irmaos')), tem_filhos: bool(fd.get('tem_filhos')), mora_sozinho: bool(fd.get('mora_sozinho')),
+        visao_pensa: fd.get('visao_pensa'), visao_espera: fd.get('visao_espera'), visao_chegar: fd.get('visao_chegar'),
+        consentimento_lgpd: !!fd.get('consentimento_lgpd'), consentimento_fotos: !!fd.get('consentimento_fotos'),
+      };
+      let cid = id, token = c.convite_token;
+      if (id) { const { error } = await sb.from('coachees').update(dados).eq('id', id); if (error) throw error; }
+      else { const { data, error } = await sb.from('coachees').insert({ ...dados, status:'em_andamento' }).select('id,convite_token').single(); if (error) throw error; cid = data.id; token = data.convite_token; }
+      // familiares
+      const pessoas = [];
+      $$('.pessoa', f).forEach(p => {
+        const blocoOculto = p.closest('.oculto'); if (blocoOculto) return;
+        const o = { coachee_id: cid, tipo: p.dataset.tipo }; $$('[data-k]', p).forEach(i => o[i.dataset.k] = i.value || null);
+        if (!o.nome) return; o.idade = o.data_nascimento ? idadeDe(o.data_nascimento) : (o.idade ? Number(o.idade) : null); pessoas.push(o);
+      });
+      await sb.from('familiares').delete().eq('coachee_id', cid);
+      if (pessoas.length) { const { error } = await sb.from('familiares').insert(pessoas); if (error) throw error; }
+      if (!id) { location.hash = `#/c/${cid}/estado`; setTimeout(()=>mostrarConvite({ id:cid, nome:dados.nome, whatsapp:dados.whatsapp, email:dados.email, convite_token:token }), 400); }
+      else { toast('Cadastro salvo.'); $('#salvar',f).disabled = false; }
+    } catch(x){ erro(x); $('#salvar',f).disabled = false; }
+  };
+}
+
+function mostrarConvite(c){
+  const link = linkConvite(c.convite_token);
+  const primeiro = (c.nome||'').split(' ')[0];
+  const texto = `Olá, ${primeiro}! Aqui está o seu acesso ao SVP, o sistema onde você vai acompanhar o seu processo de coaching (progresso, tarefas e explicações das ferramentas). Toque no link e crie sua senha: ${link}`;
+  const wa = soDig(c.whatsapp); const waNum = wa ? (wa.length<=11 ? '55'+wa : wa) : '';
+  modal(`<h2>Link de acesso de ${esc(primeiro)}</h2><p class="small muted">O coachee só vê o que você liberar, e só depois que cada sessão for finalizada e salva.</p>
+    <input readonly value="${esc(link)}" id="lk"><br><br>
+    <div class="linha">
+      <a class="btn verde" target="_blank" rel="noopener" href="https://wa.me/${waNum}?text=${encodeURIComponent(texto)}">Enviar por WhatsApp</a>
+      ${c.email?`<a class="btn sec" href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Seu acesso ao SVP')}&body=${encodeURIComponent(texto)}">Enviar por e-mail</a>`:''}
+      <button class="btn sec" id="cp">Copiar link</button><button class="btn sec" data-fechar>Fechar</button>
+    </div>`, (el)=>{ $('#cp',el).onclick=()=>{ navigator.clipboard?.writeText(link).then(()=>toast('Link copiado.')).catch(()=>{ $('#lk',el).select(); }); }; });
+}
+
+/* ---------- Painel da família ---------- */
+function painelFamilia(c, fam){
+  const de = t => fam.filter(f=>f.tipo===t);
+  const ic = idadeDe(c.data_nascimento);
+  const fmt = f => { const i = idadeFam(f); return `${esc(f.nome)}${i!=null?`, ${i} anos`:''}`; };
+  const relIrmao = f => { const i=idadeFam(f); if(i==null||ic==null) return ''; return i>ic?' · <b>mais velho</b>':i<ic?' · <b>mais novo</b>':' · mesma idade'; };
+  const irm = de('irmao').sort((a,b)=>(idadeFam(b)??-1)-(idadeFam(a)??-1));
+  const fil = de('filho').sort((a,b)=>(idadeFam(b)??-1)-(idadeFam(a)??-1));
+  const mor = de('morador');
+  const itens = [
+    ['Idade', ic!=null? ic+' anos':'—', null],
+    ['Pai', de('pai')[0]? '✓':'—', de('pai').map(fmt).join('')],
+    ['Mãe', de('mae')[0]? '✓':'—', de('mae').map(fmt).join('')],
+    ['Cônjuge', c.estado_civil||'—', de('conjuge').map(fmt).join('')],
+    ['Irmãos', c.tem_irmaos? `Sim (${irm.length})` : c.tem_irmaos===false?'Não':'—', irm.map(f=>fmt(f)+relIrmao(f)).join('<br>')],
+    ['Filhos', c.tem_filhos? `Sim (${fil.length})` : c.tem_filhos===false?'Não':'—', fil.map(fmt).join('<br>')],
+    ['Moradia', c.mora_sozinho? 'Sozinho' : c.mora_sozinho===false? `${mor.length+1} pessoas` : '—', mor.map(f=>`${fmt(f)}${f.parentesco?` · ${esc(f.parentesco)}`:''}${f.relacionamento?` · ${esc(f.relacionamento)}`:''}`).join('<br>')],
+  ];
+  return `<aside class="card painel-fam"><div class="linha espaco"><b style="font-size:13px">Família · ${esc(c.nome.split(' ')[0])}</b><a href="#" id="ocultarFam" class="small muted">ocultar</a></div>
+    ${itens.map(([t,v,d],i)=>`<div class="item" data-i="${i}"><span class="muted">${t}</span><span>${v}${d?' ▾':''}</span></div>${d?`<div class="det" id="det${i}">${d}</div>`:''}`).join('')}
+    <p class="small muted" style="margin:8px 0 0">Clique para ver detalhes. Dados completos na aba Cadastro.</p></aside>`;
+}
+
+/* ---------- Ficha do coachee ---------- */
+async function coachFicha(m, id, aba, sub){
+  const [{ data: c, error }, { data: fam }] = await Promise.all([ sb.from('coachees').select('*').eq('id', id).single(), sb.from('familiares').select('*').eq('coachee_id', id) ]);
+  if (error) throw error;
+  const { data: sess } = await sb.from('sessoes').select('id,numero,status').eq('coachee_id', id).order('numero');
+  const aberta = (sess||[]).find(s=>s.status==='aberta');
+  const fin = (sess||[]).filter(s=>s.status==='finalizada').length;
+  const ABAS = [['estado','Estado Atual · Roda VP'],['sessoes','Sessões'],['tarefas','Tarefas'],['cadastro','Cadastro e anamnese'],['fotos','Fotos'],['abacuque','Abacuque'],['encerramento','Encerramento']];
+  const ocultar = store.get('svp_ocultar_fam')==='1';
+  m.innerHTML = `<div class="linha espaco"><div><a href="#/coachees" class="small muted">← Coachees</a><h1 style="margin-top:4px">${esc(c.nome)}</h1>
+     <div class="linha small muted">Sessão ${fin} de ${c.total_sessoes} ${aberta?`<span class="chip aviso">Sessão ${aberta.numero} em andamento: o coachee não acessa até você finalizar</span>`:''} ${c.status==='encerrado'?'<span class="chip ok">Processo encerrado</span>':''}</div></div>
+     <div class="linha">${ocultar?'<button class="btn sec mini" id="mostrarFam">Mostrar família</button>':''}<button class="btn sec mini" id="btLink">Link de acesso</button></div></div>
+    <nav class="abas">${ABAS.map(([k,t])=>`<a href="#/c/${id}/${k}" class="${aba===k?'ativo':''}">${t}</a>`).join('')}</nav>
+    <div class="layout-ficha ${ocultar?'sem-painel':''}"><div id="conteudo"></div>${ocultar?'':painelFamilia(c, fam||[])}</div>`;
+  $('#btLink').onclick = async () => {
+    if (c.user_id) {
+      modal(`<h2>Acesso já ativado</h2><p>${esc(c.nome.split(' ')[0])} já criou a senha e entra com o e-mail. Se ele esqueceu a senha, gere um novo link: o acesso antigo é apagado e ele cria uma senha nova.</p><div class="linha"><button class="btn" id="novo">Gerar novo link</button><button class="btn sec" data-fechar>Fechar</button></div>`, (el, fechar)=>{ $('#novo',el).onclick=async()=>{ try{ const r = await chamar('svp-auth',{acao:'novo_link',coachee_id:id}); fechar(); mostrarConvite({...c, convite_token:r.token}); }catch(x){erro(x)} }; });
+    } else mostrarConvite(c);
+  };
+  $('#ocultarFam')?.addEventListener('click', e=>{ e.preventDefault(); store.set('svp_ocultar_fam','1'); render(); });
+  $('#mostrarFam')?.addEventListener('click', ()=>{ store.set('svp_ocultar_fam','0'); render(); });
+  $$('.painel-fam .item').forEach(it=>it.onclick=()=>$('#det'+it.dataset.i)?.classList.toggle('aberto'));
+  const cont = $('#conteudo');
+  if (aba==='cadastro') return coachCadastro(cont, id);
+  if (aba==='estado') return abaEstado(cont, c);
+  if (aba==='sessoes') return abaSessoes(cont, c, sess||[], sub);
+  if (aba==='tarefas') return abaTarefas(cont, c);
+  if (aba==='fotos') return abaFotos(cont, c);
+  if (aba==='abacuque') return chatAbacuque(cont, c, true);
+  if (aba==='encerramento') return abaEncerramento(cont, c);
+}
+
+/* ---------- Estado Atual / Roda VP ---------- */
+async function abaEstado(el, c){
+  const [{ data: rodas }, { data: focos }, { data: prog }] = await Promise.all([
+    sb.from('rodas').select('*').eq('coachee_id', c.id).order('created_at'),
+    sb.from('areas_foco').select('*').eq('coachee_id', c.id).order('ordem'),
+    sb.from('progresso_area').select('area,nota,registro,sessoes(numero,data)').eq('coachee_id', c.id),
+  ]);
+  const ult = rodas.at(-1); const inicial = rodas.find(r=>r.momento==='inicial') || rodas[0];
+  let notas = { ...(ult?.notas || {}) };
+  let sel = (focos||[]).map(f=>f.area);
+  const editando = !ult;
+  el.innerHTML = `
+  <div class="card">
+    <div class="linha espaco"><h2 style="margin:0">Roda VP</h2>
+      <div class="linha">${rodas.length?`<select id="verRoda" style="width:auto">${rodas.map((r,i)=>`<option value="${i}" ${i===rodas.length-1?'selected':''}>${MOMENTOS[r.momento]} · ${fmtData(r.created_at.slice(0,10))}</option>`).join('')}</select>`:''}
+      <button class="btn sec mini" id="novaRoda">${rodas.length?'+ Nova avaliação':'Avaliar'}</button></div></div>
+    <p class="small muted">${rodas.length?'Clique numa fatia da roda (ou na lista) para marcar as 3 áreas prioritárias.':'Primeira tarefa do processo: dê uma nota de 1 a 10 para cada área.'}</p>
+    <div class="roda-wrap"><div class="roda" id="roda"></div><div id="ladoRoda"></div></div>
+  </div>
+  <div class="card" style="margin-top:16px"><div class="linha espaco"><h2 style="margin:0">As 3 áreas prioritárias</h2><span class="small muted" id="contSel"></span></div>
+    <div class="grid g3" id="selAreas" style="margin:12px 0"></div>
+    <div class="grid g2" id="focos"></div></div>`;
+  const desenhar = (n = notas) => { $('#roda',el).innerHTML = rodaSVG(n, { selecionadas: sel, clicavel:true, comparar: (inicial && ult && inicial!==ult && n===notas) ? inicial.notas : null }); };
+  const formNotas = (base, momento='inicial') => {
+    $('#ladoRoda',el).innerHTML = `<h3>Notas (1 a 10)</h3><label>Momento</label><select id="mom">${Object.entries(MOMENTOS).map(([k,v])=>`<option value="${k}" ${k===momento?'selected':''}>${v}</option>`).join('')}</select>
+      ${GRUPOS.map(g=>`<div style="margin-top:12px"><div class="small" style="font-weight:700;color:${g.cor}">${g.nome}</div>${g.areas.map(a=>`<div class="nota-linha"><span>${AREAS[a]}</span><input type="range" min="0" max="10" step="1" data-a="${a}" value="${base[a]||0}"><b id="v-${a}">${base[a]||'–'}</b></div>`).join('')}</div>`).join('')}
+      <br><div class="linha"><button class="btn verde" id="salvarRoda">Salvar Roda VP</button>${ult?'<button class="btn sec" id="cancRoda">Cancelar</button>':''}</div>`;
+    const tmp = { ...base };
+    $$('input[type=range]', el).forEach(i => i.oninput = () => { tmp[i.dataset.a] = Number(i.value); $('#v-'+i.dataset.a,el).textContent = i.value||'–'; $('#roda',el).innerHTML = rodaSVG(tmp, { selecionadas: sel }); });
+    $('#salvarRoda',el).onclick = async () => {
+      const { error } = await sb.from('rodas').insert({ coachee_id: c.id, momento: $('#mom',el).value, notas: tmp }); if (error) return erro(error);
+      toast('Roda VP salva.'); render();
+    };
+    $('#cancRoda',el)?.addEventListener('click', ()=>{ resumoLado(); desenhar(); });
+  };
+  const resumoLado = (r = ult) => {
+    if (!r) return formNotas({});
+    const media = (ORDEM.reduce((s,a)=>s+Number(r.notas[a]||0),0)/12).toFixed(1);
+    $('#ladoRoda',el).innerHTML = `<div class="small muted">Média geral</div><div style="font:600 34px Fraunces,serif">${media}</div>
+      ${GRUPOS.map(g=>`<div style="margin-top:10px"><div class="small" style="font-weight:700;color:${g.cor}">${g.nome} · ${(g.areas.reduce((s,a)=>s+Number(r.notas[a]||0),0)/3).toFixed(1)}</div>${g.areas.map(a=>`<div class="linha espaco small"><span>${AREAS[a]}</span><b>${r.notas[a]??'–'}${inicial && r!==inicial && inicial.notas[a]!=null && r.notas[a]!=null ? ` <span class="muted" style="font-weight:400">(início ${inicial.notas[a]})</span>`:''}</b></div>`).join('')}</div>`).join('')}
+      ${inicial && r!==inicial?'<p class="small muted">Linha tracejada na roda = avaliação inicial.</p>':''}`;
+  };
+  const listaSel = () => {
+    $('#contSel',el).textContent = `${sel.length} de 3 selecionadas`;
+    $('#selAreas',el).innerHTML = ORDEM.map(a=>`<div class="area-sel ${sel.includes(a)?'on':''}" data-a="${a}"><span class="pill-grupo" style="background:${corDa(a)}"></span>${AREAS[a]}${notas[a]?` <span class="muted">· ${notas[a]}</span>`:''}</div>`).join('');
+    $$('.area-sel', el).forEach(d => d.onclick = () => alternar(d.dataset.a));
+  };
+  const alternar = async a => {
+    if (sel.includes(a)) {
+      if (!confirm(`Remover "${AREAS[a]}" das áreas prioritárias? O registro dessa área será apagado.`)) return;
+      await sb.from('areas_foco').delete().eq('coachee_id', c.id).eq('area', a); sel = sel.filter(x=>x!==a);
+    } else {
+      if (sel.length >= 3) return toast('Já há 3 áreas selecionadas. Remova uma antes.');
+      const { error } = await sb.from('areas_foco').insert({ coachee_id: c.id, area: a, ordem: sel.length+1 }); if (error) return erro(error); sel.push(a);
+    }
+    const { data } = await sb.from('areas_foco').select('*').eq('coachee_id', c.id).order('ordem'); focosR = data || [];
+    desenhar(); listaSel(); renderFocos();
+  };
+  let focosR = focos || [];
+  const renderFocos = () => {
+    $('#focos',el).innerHTML = focosR.length ? focosR.map(f => {
+      const hist = (prog||[]).filter(p=>p.area===f.area).sort((a,b)=>(a.sessoes?.numero||0)-(b.sessoes?.numero||0));
+      return `<div class="card foco" style="border-left-color:${corDa(f.area)}" data-id="${f.id}">
+        <div class="small" style="color:${corDa(f.area)};font-weight:700">${grupoDa(f.area)}</div><h3 style="font-size:17px">${AREAS[f.area]} <span class="muted" style="font-weight:400">· início ${inicial?.notas?.[f.area] ?? '–'}${hist.length?` → agora ${hist.at(-1).nota ?? '–'}`:''}</span></h3>
+        <label>Situação atual</label><textarea data-k="situacao_atual">${esc(f.situacao_atual)}</textarea>
+        <label>Meta para o processo</label><textarea data-k="meta">${esc(f.meta)}</textarea>
+        <button class="btn sec mini salvarFoco" style="margin-top:8px">Salvar</button>
+        <div style="margin-top:12px"><b class="small">Progresso por sessão</b>${hist.length? hist.map(p=>`<div class="small" style="padding:6px 0;border-bottom:1px dashed var(--linha)"><b>Sessão ${p.sessoes?.numero}</b> · nota ${p.nota ?? '–'}${p.registro?`<br>${esc(p.registro)}`:''}</div>`).join('') : '<div class="small muted">O progresso aparece aqui conforme as sessões forem registradas.</div>'}</div>
+      </div>`; }).join('') : '<div class="muted small">Nenhuma área selecionada ainda.</div>';
+    $$('.salvarFoco', el).forEach(b => b.onclick = async () => { const card=b.closest('.foco'); const upd={}; $$('[data-k]',card).forEach(t=>upd[t.dataset.k]=t.value); const { error } = await sb.from('areas_foco').update(upd).eq('id', card.dataset.id); error?erro(error):toast('Área salva.'); });
+  };
+  desenhar(); listaSel(); renderFocos();
+  if (editando) formNotas({}); else resumoLado();
+  $('#roda',el).addEventListener('click', e => { const a = e.target.dataset?.area; if (a && ult) alternar(a); });
+  $('#novaRoda',el).onclick = () => formNotas(ult? { ...ult.notas } : {}, ult? (rodas.some(r=>r.momento==='intermediaria')?'final':'intermediaria') : 'inicial');
+  $('#verRoda',el)?.addEventListener('change', e => { const r = rodas[Number(e.target.value)]; notas = r.notas; $('#roda',el).innerHTML = rodaSVG(r.notas, { selecionadas: sel, comparar: r!==inicial? inicial.notas : null }); resumoLado(r); });
+}
+
+/* ---------- Sessões ---------- */
+async function abaSessoes(el, c, sess, sid){
+  if (sid) return editorSessao(el, c, sid);
+  const { data: lista } = await sb.from('sessoes').select('id,numero,data,status,resumo,foto_path').eq('coachee_id', c.id).order('numero');
+  const aberta = lista.find(s=>s.status==='aberta');
+  const prox = (lista.at(-1)?.numero || 0) + 1;
+  el.innerHTML = `<div class="linha espaco"><h2 style="margin:0">Sessões</h2>${aberta?`<a class="btn" href="#/c/${c.id}/sessoes/${aberta.id}">Continuar sessão ${aberta.numero}</a>`: c.status==='encerrado'?'':`<button class="btn" id="iniciar">Iniciar sessão ${prox}</button>`}</div>
+  <div class="info-box" style="margin:12px 0">Enquanto a sessão estiver aberta, o coachee não acessa o painel. O que você liberar aparece para ele depois que a sessão for <b>finalizada e salva</b>.</div>
+  ${lista.length? `<div class="card" style="padding:4px 14px"><table class="tabela"><tr><th>#</th><th>Data</th><th>Resumo</th><th>Status</th><th></th></tr>${lista.map(s=>`<tr><td><b>${s.numero}</b></td><td>${fmtData(s.data)}</td><td class="small">${esc((s.resumo||'').slice(0,140))}${(s.resumo||'').length>140?'…':''}</td><td>${s.status==='aberta'?'<span class="chip aviso">Aberta</span>':'<span class="chip ok">Finalizada</span>'}${s.foto_path?' 📷':''}</td><td><a class="btn sec mini" href="#/c/${c.id}/sessoes/${s.id}">Abrir</a></td></tr>`).join('')}</table></div>` : '<div class="card vazio">Nenhuma sessão registrada ainda.</div>'}`;
+  $('#iniciar',el)?.addEventListener('click', async () => { const { data, error } = await sb.from('sessoes').insert({ coachee_id: c.id, numero: prox }).select('id').single(); if (error) return erro(error); location.hash = `#/c/${c.id}/sessoes/${data.id}`; });
+}
+
+async function escolherItem(tipoInicial='ferramenta'){
+  return new Promise(async resolve => {
+    const { data: itens } = await sb.from('biblioteca').select('id,tipo,titulo,autor,categoria,resumo,areas').eq('ativo', true).order('titulo');
+    modal(`<div class="linha espaco"><h2 style="margin:0">Escolher da biblioteca</h2><button class="btn sec mini" data-fechar>Fechar</button></div>
+      <div class="linha" style="margin:12px 0"><select id="t" style="width:auto">${['ferramenta','livro','filme'].map(t=>`<option value="${t}" ${t===tipoInicial?'selected':''}>${t==='ferramenta'?'Ferramentas':t==='livro'?'Livros':'Filmes'}</option>`).join('')}</select><input id="q" placeholder="Buscar por título, tema ou dor…" style="flex:1"></div>
+      <div id="res" style="max-height:55vh;overflow:auto"></div>`, (el, fechar) => {
+      const pintar = () => { const t=$('#t',el).value, q=$('#q',el).value.toLowerCase(); const l = (itens||[]).filter(i=>i.tipo===t && (!q || (i.titulo+' '+(i.autor||'')+' '+(i.categoria||'')+' '+(i.resumo||'')).toLowerCase().includes(q)));
+        $('#res',el).innerHTML = l.length? l.map(i=>`<div class="card" style="padding:12px;margin-bottom:8px;cursor:pointer" data-id="${i.id}"><b>${esc(i.titulo)}</b>${i.autor?` <span class="muted">· ${esc(i.autor)}</span>`:''}<div class="small muted">${esc((i.resumo||'').slice(0,160))}</div></div>`).join('') : `<div class="vazio">Nada encontrado. Cadastre itens em Biblioteca.</div>`;
+        $$('[data-id]', $('#res',el)).forEach(d => d.onclick = () => { fechar(); resolve(itens.find(i=>i.id===d.dataset.id)); }); };
+      $('#t',el).onchange = pintar; $('#q',el).oninput = pintar; pintar();
+    });
+  });
+}
+
+function formTarefa(c, sessaoId, onSalvo){
+  let item = null;
+  modal(`<h2>Nova tarefa para ${esc(c.nome.split(' ')[0])}</h2>
+    <div class="linha"><button class="btn sec mini" data-t="ferramenta">Da biblioteca: ferramenta</button><button class="btn sec mini" data-t="livro">livro</button><button class="btn sec mini" data-t="filme">filme</button></div>
+    <div id="itemSel" class="small" style="margin-top:8px"></div>
+    <label>Título da tarefa *</label><input id="tt"><label>Instruções para o coachee</label><textarea id="ti" placeholder="O que fazer, como registrar, o que observar…"></textarea>
+    <div class="grid g2"><div><label>Área da Roda VP</label><select id="ta"><option value="">—</option>${ORDEM.map(a=>`<option value="${a}">${AREAS[a]}</option>`).join('')}</select></div><div><label>Prazo</label><input id="tp" type="date"></div></div>
+    <br><div class="linha"><button class="btn verde" id="ok">Salvar tarefa</button><button class="btn sec" data-fechar>Cancelar</button></div>`, (el, fechar) => {
+    $$('[data-t]', el).forEach(b => b.onclick = async () => { el.parentElement.style.display='none'; const i = await escolherItem(b.dataset.t); el.parentElement.style.display=''; if (!i) return; item = i;
+      $('#itemSel',el).innerHTML = `Vinculado: <b>${esc(i.titulo)}</b> (${i.tipo})`; if (!$('#tt',el).value) $('#tt',el).value = (i.tipo==='livro'?'Ler: ':i.tipo==='filme'?'Assistir: ':'Aplicar: ') + i.titulo; if (i.areas?.[0] && !$('#ta',el).value) $('#ta',el).value = i.areas[0]; });
+    $('#ok',el).onclick = async () => { const titulo=$('#tt',el).value.trim(); if(!titulo) return toast('Dê um título à tarefa.');
+      const { error } = await sb.from('tarefas').insert({ coachee_id:c.id, sessao_id:sessaoId, item_id:item?.id||null, titulo, instrucoes:$('#ti',el).value, area:$('#ta',el).value||null, prazo:$('#tp',el).value||null });
+      if (error) return erro(error); fechar(); toast('Tarefa criada.'); onSalvo && onSalvo(); };
+  });
+}
+
+async function editorSessao(el, c, sid){
+  const [{ data: s, error }, { data: nota }, { data: focos }, { data: prog }, { data: tars }] = await Promise.all([
+    sb.from('sessoes').select('*').eq('id', sid).single(),
+    sb.from('sessao_notas').select('notas').eq('sessao_id', sid).maybeSingle(),
+    sb.from('areas_foco').select('area').eq('coachee_id', c.id).order('ordem'),
+    sb.from('progresso_area').select('*').eq('sessao_id', sid),
+    sb.from('tarefas').select('*, biblioteca(titulo,tipo)').eq('sessao_id', sid).order('created_at'),
+  ]);
+  if (error) throw error;
+  const fin = s.status==='finalizada';
+  let fotoUrl = null; if (s.foto_path) { const { data } = await sb.storage.from('fotos').createSignedUrl(s.foto_path, 3600); fotoUrl = data?.signedUrl; }
+  const pg = a => (prog||[]).find(p=>p.area===a) || {};
+  el.innerHTML = `<a class="small muted" href="#/c/${c.id}/sessoes">← Sessões</a>
+  <div class="linha espaco" style="margin:6px 0 14px"><h2 style="margin:0">Sessão ${s.numero} de ${c.total_sessoes}</h2>${fin?'<span class="chip ok">Finalizada</span>':'<span class="chip aviso">Aberta: o coachee não vê até finalizar</span>'}</div>
+  <div class="grid g2">
+    <div class="card"><label>Data</label><input type="date" id="sd" value="${esc(s.data)}">
+      <label>Resumo da sessão <span class="muted">(o coachee vê depois de finalizada)</span></label><textarea id="sr" style="min-height:140px">${esc(s.resumo)}</textarea>
+      <label>Anotações privadas do coach <span class="muted">(nunca aparecem para o coachee)</span></label><textarea id="sn" style="min-height:120px">${esc(nota?.notas)}</textarea></div>
+    <div class="card"><h3>Foto do estado atual</h3><p class="small muted">${c.consentimento_fotos?'O coachee só verá as fotos no encerramento do processo.':'⚠ O consentimento para fotos não foi marcado no cadastro.'}</p>
+      <div id="fotoBox">${fotoUrl?`<img src="${fotoUrl}" style="width:100%;max-width:260px;border-radius:12px;display:block">`:'<div class="muted small">Sem foto nesta sessão.</div>'}</div>
+      <label class="btn sec" style="margin-top:10px;width:auto">📷 ${fotoUrl?'Trocar foto':'Tirar / enviar foto'}<input type="file" accept="image/*" capture="user" id="foto" class="oculto"></label></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Progresso nas áreas prioritárias</h3>
+    ${(focos||[]).length? `<div class="grid g3">${focos.map(f=>`<div data-area="${f.area}" class="prog"><div class="small" style="font-weight:700;color:${corDa(f.area)}">${AREAS[f.area]}</div><label>Nota hoje (0–10)</label><input type="number" min="0" max="10" data-k="nota" value="${esc(pg(f.area).nota)}"><label>O que avançou / o que foi trabalhado</label><textarea data-k="registro">${esc(pg(f.area).registro)}</textarea></div>`).join('')}</div>` : `<p class="small muted">Defina as 3 áreas prioritárias na aba Estado Atual.</p>`}</div>
+  <div class="card" style="margin-top:14px"><div class="linha espaco"><h3 style="margin:0">Tarefas desta sessão</h3><button class="btn sec mini" id="novaT">+ Tarefa / indicação</button></div>
+    <div id="tars" style="margin-top:8px">${(tars||[]).length? tars.map(t=>`<div class="linha espaco small" style="padding:7px 0;border-bottom:1px dashed var(--linha)"><span><b>${esc(t.titulo)}</b>${t.biblioteca?` <span class="chip">${t.biblioteca.tipo}</span>`:''}${t.prazo?` · até ${fmtData(t.prazo)}`:''}</span><button class="btn perigo mini" data-del="${t.id}">Remover</button></div>`).join('') : '<div class="small muted">Nenhuma tarefa ainda.</div>'}</div></div>
+  <div class="linha" style="margin-top:18px"><button class="btn sec" id="salvarS">Salvar rascunho</button>${fin?'<button class="btn sec" id="reabrir">Reabrir para correção</button>':'<button class="btn verde" id="finalizar">Finalizar e salvar sessão ✓</button>'}<button class="btn sec" id="pedirAba">Pedir ajuda ao Abacuque</button></div>`;
+
+  const salvar = async () => {
+    const up = await sb.from('sessoes').update({ data: $('#sd',el).value, resumo: $('#sr',el).value }).eq('id', sid); if (up.error) throw up.error;
+    const nt = await sb.from('sessao_notas').upsert({ sessao_id: sid, notas: $('#sn',el).value, updated_at: new Date().toISOString() }); if (nt.error) throw nt.error;
+    const rows = $$('.prog', el).map(d => ({ coachee_id: c.id, sessao_id: sid, area: d.dataset.area, nota: $('[data-k=nota]',d).value===''?null:Math.max(0,Math.min(10,Number($('[data-k=nota]',d).value))), registro: $('[data-k=registro]',d).value })).filter(r=>r.nota!=null || r.registro);
+    if (rows.length) { const p = await sb.from('progresso_area').upsert(rows, { onConflict:'sessao_id,area' }); if (p.error) throw p.error; }
+  };
+  $('#salvarS',el).onclick = async () => { try { await salvar(); toast('Rascunho salvo.'); } catch(x){ erro(x); } };
+  $('#finalizar',el)?.addEventListener('click', async () => { if (!confirm('Finalizar e salvar a sessão? O resumo, as tarefas e o progresso ficam visíveis para o coachee.')) return; try { await salvar(); const { error } = await sb.from('sessoes').update({ status:'finalizada', finalizada_em: new Date().toISOString() }).eq('id', sid); if (error) throw error; toast('Sessão finalizada. O coachee já pode ver.'); location.hash = `#/c/${c.id}/sessoes`; } catch(x){ erro(x); } });
+  $('#reabrir',el)?.addEventListener('click', async () => { if (!confirm('Reabrir a sessão? O coachee perde o acesso ao painel até você finalizar de novo.')) return; await sb.from('sessoes').update({ status:'aberta' }).eq('id', sid); render(); });
+  $('#novaT',el).onclick = () => formTarefa(c, sid, async () => { await salvar().catch(()=>{}); render(); });
+  $$('[data-del]', el).forEach(b => b.onclick = async () => { if (!confirm('Remover esta tarefa?')) return; await sb.from('tarefas').delete().eq('id', b.dataset.del); await salvar().catch(()=>{}); render(); });
+  $('#foto',el).onchange = async e => {
+    const file = e.target.files[0]; if (!file) return;
+    try { const blob = await reduzirImagem(file); const path = `${c.id}/sessao-${String(s.numero).padStart(2,'0')}-${Date.now()}.jpg`;
+      const { error } = await sb.storage.from('fotos').upload(path, blob, { contentType:'image/jpeg', upsert:true }); if (error) throw error;
+      if (s.foto_path) await sb.storage.from('fotos').remove([s.foto_path]);
+      await sb.from('sessoes').update({ foto_path: path }).eq('id', sid); s.foto_path = path;
+      const { data } = await sb.storage.from('fotos').createSignedUrl(path, 3600); $('#fotoBox',el).innerHTML = `<img src="${data.signedUrl}" style="width:100%;max-width:260px;border-radius:12px;display:block">`; toast('Foto salva.');
+    } catch(x){ erro(x); }
+  };
+  $('#pedirAba',el).onclick = async () => { try { await salvar(); } catch{} location.hash = `#/c/${c.id}/abacuque`; setTimeout(()=>{ const t=$('#chatIn'); if(t){ t.value = `Acabei a sessão ${s.numero}. Resumo: ${$('#sr')?.value || s.resumo || ''}\n\nO que você sugere para a próxima sessão? Quais ferramentas, livros ou filmes da minha biblioteca encaixam?`; t.focus(); } }, 600); };
+}
+
+async function reduzirImagem(file, max=1400){
+  const img = await new Promise((ok, no) => { const i = new Image(); i.onload=()=>ok(i); i.onerror=no; i.src = URL.createObjectURL(file); });
+  const k = Math.min(1, max/Math.max(img.width, img.height)); const cv = document.createElement('canvas'); cv.width = Math.round(img.width*k); cv.height = Math.round(img.height*k);
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); return await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.85));
+}
+
+/* ---------- Tarefas (visão geral do coach) ---------- */
+async function abaTarefas(el, c){
+  const { data: t } = await sb.from('tarefas').select('*, biblioteca(titulo,tipo), sessoes(numero,status)').eq('coachee_id', c.id).order('created_at',{ascending:false});
+  const st = { pendente:'<span class="chip">Pendente</span>', em_andamento:'<span class="chip aviso">Em andamento</span>', feita:'<span class="chip ok">Feita</span>' };
+  el.innerHTML = `<div class="linha espaco"><h2 style="margin:0">Tarefas e indicações</h2><button class="btn" id="nt">+ Nova tarefa</button></div>
+  <p class="small muted">As tarefas aparecem para o coachee quando a sessão a que pertencem é finalizada. Tarefas criadas fora de uma sessão aparecem na hora.</p>
+  ${(t||[]).length ? t.map(x=>`<div class="card" style="margin-bottom:10px"><div class="linha espaco"><div><b>${esc(x.titulo)}</b> ${x.biblioteca?`<span class="chip">${x.biblioteca.tipo}</span>`:''} ${x.area?`<span class="small" style="color:${corDa(x.area)}">● ${AREAS[x.area]}</span>`:''}</div><div class="linha">${st[x.status]}<button class="btn perigo mini" data-del="${x.id}">Remover</button></div></div>
+    <div class="small muted">${x.sessoes?`Sessão ${x.sessoes.numero}${x.sessoes.status==='aberta'?' (ainda não liberada)':''}`:'Fora de sessão'}${x.prazo?` · prazo ${fmtData(x.prazo)}`:''}</div>
+    ${x.instrucoes?`<div class="small" style="margin-top:6px;white-space:pre-wrap">${esc(x.instrucoes)}</div>`:''}
+    <div class="${x.anotacao_coachee?'info-box':'small muted'}" style="margin-top:8px">${x.anotacao_coachee?`<b>Anotação do coachee</b>${x.atualizado_coachee_em?` <span class="small muted">(${new Date(x.atualizado_coachee_em).toLocaleString('pt-BR')})</span>`:''}<div style="white-space:pre-wrap">${esc(x.anotacao_coachee)}</div>`:'Sem anotação do coachee ainda.'}</div></div>`).join('') : '<div class="card vazio">Nenhuma tarefa ainda.</div>'}`;
+  $('#nt',el).onclick = () => formTarefa(c, null, () => render());
+  $$('[data-del]', el).forEach(b => b.onclick = async () => { if (!confirm('Remover esta tarefa?')) return; await sb.from('tarefas').delete().eq('id', b.dataset.del); render(); });
+}
+
+/* ---------- Fotos ---------- */
+async function galeriaFotos(cid){
+  const { data: s } = await sb.from('sessoes').select('numero,data,foto_path').eq('coachee_id', cid).not('foto_path','is',null).order('numero');
+  if (!s?.length) return '<div class="vazio">Nenhuma foto registrada ainda.</div>';
+  const { data: urls } = await sb.storage.from('fotos').createSignedUrls(s.map(x=>x.foto_path), 3600);
+  return `<div class="fotos">${s.map((x,i)=>`<figure><img src="${urls?.[i]?.signedUrl||''}" alt="Sessão ${x.numero}" loading="lazy"><figcaption>Sessão ${x.numero} · ${fmtData(x.data)}</figcaption></figure>`).join('')}</div>`;
+}
+async function abaFotos(el, c){
+  el.innerHTML = `<div class="card"><h2>Fotos do estado atual</h2><p class="small muted">Uma foto por sessão (tirada no editor da sessão). O coachee só vê esta galeria no encerramento do processo.</p><div id="g">Carregando…</div></div>`;
+  $('#g',el).innerHTML = await galeriaFotos(c.id);
+}
+
+/* ---------- Encerramento ---------- */
+async function abaEncerramento(el, c){
+  const [{ data: rodas }, { data: tar }, { data: sess }] = await Promise.all([
+    sb.from('rodas').select('*').eq('coachee_id', c.id).order('created_at'),
+    sb.from('tarefas').select('status, biblioteca(tipo)').eq('coachee_id', c.id),
+    sb.from('sessoes').select('status').eq('coachee_id', c.id),
+  ]);
+  const ini = rodas.find(r=>r.momento==='inicial') || rodas[0], fim = rodas.at(-1);
+  const feitas = (tar||[]).filter(t=>t.status==='feita');
+  el.innerHTML = `<div class="card"><h2>Encerramento do processo</h2>
+    <div class="grid g3" style="margin:12px 0">
+      <div class="card" style="padding:12px"><div class="small muted">Sessões finalizadas</div><div style="font:600 28px Fraunces,serif">${(sess||[]).filter(s=>s.status==='finalizada').length} / ${c.total_sessoes}</div></div>
+      <div class="card" style="padding:12px"><div class="small muted">Tarefas concluídas</div><div style="font:600 28px Fraunces,serif">${feitas.length} / ${(tar||[]).length}</div></div>
+      <div class="card" style="padding:12px"><div class="small muted">Livros · Filmes concluídos</div><div style="font:600 28px Fraunces,serif">${feitas.filter(t=>t.biblioteca?.tipo==='livro').length} · ${feitas.filter(t=>t.biblioteca?.tipo==='filme').length}</div></div>
+    </div>
+    ${ini && fim && ini!==fim ? `<h3>Roda VP: início × agora</h3><div class="roda-wrap"><div class="roda">${rodaSVG(fim.notas,{comparar:ini.notas})}</div><div><p class="small muted">Área colorida = última avaliação (${MOMENTOS[fim.momento]}). Linha tracejada = avaliação inicial.</p>${ORDEM.map(a=>{const d=(fim.notas[a]||0)-(ini.notas[a]||0);return `<div class="linha espaco small"><span>${AREAS[a]}</span><b>${ini.notas[a]??'–'} → ${fim.notas[a]??'–'} <span style="color:${d>0?'var(--ok)':d<0?'#b42318':'var(--tinta3)'}">${d>0?'+':''}${d}</span></b></div>`}).join('')}</div></div>` : '<div class="aviso-box">Faça uma nova avaliação da Roda VP (momento "Final") na aba Estado Atual para ver a comparação.</div>'}
+    <div class="secao">${c.status==='encerrado' ? `<div class="info-box">Processo encerrado em ${new Date(c.encerrado_em).toLocaleDateString('pt-BR')}. O coachee já vê a jornada completa, com fotos e Roda VP.</div><br><button class="btn sec" id="reab">Reabrir processo</button>` :
+      `<p>Ao encerrar, o coachee passa a ver a aba <b>Minha jornada</b>, com a linha do tempo das fotos e a comparação da Roda VP.</p><button class="btn verde" id="enc">Encerrar processo e liberar a jornada</button>`}</div></div>`;
+  $('#enc',el)?.addEventListener('click', async () => { if (!confirm('Encerrar o processo e liberar fotos e comparação para o coachee?')) return; const { error } = await sb.from('coachees').update({ status:'encerrado', encerrado_em: new Date().toISOString() }).eq('id', c.id); error?erro(error):(toast('Processo encerrado.'), render()); });
+  $('#reab',el)?.addEventListener('click', async () => { await sb.from('coachees').update({ status:'em_andamento', encerrado_em:null }).eq('id', c.id); render(); });
+}
+
+/* ---------- Biblioteca ---------- */
+const TIPOS = { ferramenta:'Ferramentas', livro:'Livros', filme:'Filmes' };
+async function coachBiblioteca(m, tipo){
+  const { data: itens, error } = await sb.from('biblioteca').select('*').eq('tipo', tipo).order('categoria').order('titulo'); if (error) throw error;
+  const cats = [...new Set(itens.map(i=>i.categoria).filter(Boolean))].sort();
+  m.innerHTML = `<div class="linha espaco"><h1>Biblioteca</h1><button class="btn" id="novo">+ Adicionar ${tipo==='ferramenta'?'ferramenta':tipo}</button></div>
+  <nav class="abas">${Object.entries(TIPOS).map(([k,v])=>`<a href="#/biblioteca/${k}" class="${k===tipo?'ativo':''}">${v}</a>`).join('')}</nav>
+  <div class="linha" style="margin-bottom:14px"><input id="q" placeholder="Buscar por título, autor, tema ou dor…" style="flex:1;min-width:200px"><select id="fc" style="width:auto"><option value="">Todas as categorias</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select><select id="fa" style="width:auto"><option value="">Todas as áreas</option>${ORDEM.map(a=>`<option value="${a}">${AREAS[a]}</option>`).join('')}</select></div>
+  <div id="lista" class="grid g2"></div>`;
+  const pintar = () => { const q=$('#q').value.toLowerCase(), fc=$('#fc').value, fa=$('#fa').value;
+    const l = itens.filter(i => (!fc||i.categoria===fc) && (!fa||(i.areas||[]).includes(fa)) && (!q || [i.titulo,i.autor,i.categoria,i.resumo,i.dores,i.objetivo].join(' ').toLowerCase().includes(q)));
+    $('#lista').innerHTML = l.length ? l.map(i=>`<div class="card bib-item ${i.ativo?'':'muted'}"><div class="linha espaco"><span class="tit">${esc(i.titulo)}</span>${i.categoria?`<span class="chip">${esc(i.categoria)}</span>`:''}</div>
+      ${i.autor||i.ano?`<div class="small muted">${esc(i.autor||'')}${i.ano?` · ${i.ano}`:''}</div>`:''}
+      ${i.resumo?`<div class="small">${esc(i.resumo)}</div>`:''}
+      ${i.dores?`<div class="small"><b>Dores que trabalha:</b> ${esc(i.dores)}</div>`:''}
+      ${(i.areas||[]).length?`<div class="linha small">${i.areas.map(a=>`<span style="color:${corDa(a)}">● ${AREAS[a]}</span>`).join(' ')}</div>`:''}
+      <div class="linha"><button class="btn sec mini" data-ed="${i.id}">Editar</button>${i.passo_a_passo?'<span class="small muted">passo a passo ✓</span>':tipo==='ferramenta'?'<span class="small" style="color:var(--aviso)">sem passo a passo</span>':''}${i.ativo?'':'<span class="chip">arquivado</span>'}</div></div>`).join('')
+      : `<div class="card vazio" style="grid-column:1/-1">${itens.length?'Nada encontrado com esses filtros.':`Nenhum item em ${TIPOS[tipo]} ainda.`}</div>`;
+    $$('[data-ed]').forEach(b => b.onclick = () => formItem(tipo, itens.find(i=>i.id===b.dataset.ed)));
+  };
+  $('#q').oninput = pintar; $('#fc').onchange = pintar; $('#fa').onchange = pintar; pintar();
+  $('#novo').onclick = () => formItem(tipo, null);
+}
+function formItem(tipo, i){
+  i = i || { tipo, areas:[], ativo:true };
+  const ferr = tipo==='ferramenta';
+  modal(`<h2>${i.id?'Editar':'Adicionar'} ${ferr?'ferramenta':tipo}</h2>
+    <div class="grid g2"><div><label>${ferr?'Nome da ferramenta':'Título'} *</label><input id="titulo" value="${esc(i.titulo)}"></div><div><label>Categoria / pasta</label><input id="categoria" value="${esc(i.categoria)}" placeholder="${ferr?'ex.: Autoconhecimento, Metas, Crenças':tipo==='livro'?'ex.: Finanças, Família, Desenvolvimento pessoal':'ex.: Superação, Família'}"></div>
+    ${ferr?'':`<div><label>${tipo==='livro'?'Autor':'Direção'}</label><input id="autor" value="${esc(i.autor)}"></div><div><label>Ano</label><input id="ano" type="number" value="${esc(i.ano)}"></div>`}</div>
+    <label>Resumo curto ${ferr?'(o que é)':`(sobre o que o ${tipo} fala)`}</label><textarea id="resumo">${esc(i.resumo)}</textarea>
+    <label>Dores que ${ferr?'trabalha':'ajuda a resolver'}</label><textarea id="dores">${esc(i.dores)}</textarea>
+    ${ferr?`<label>Objetivo</label><textarea id="objetivo">${esc(i.objetivo)}</textarea><label>Quando usar</label><textarea id="quando_usar">${esc(i.quando_usar)}</textarea>`:''}
+    <label>${ferr?'Passo a passo de aplicação (o coachee vê em "Como aplicar")':'Como aproveitar / o que observar (o coachee vê em "Como aplicar")'}</label><textarea id="passo_a_passo" style="min-height:160px" placeholder="1. …\n2. …\n3. …">${esc(i.passo_a_passo)}</textarea>
+    <label>Áreas da Roda VP</label><div class="grid g3">${ORDEM.map(a=>`<label class="check" style="margin:0"><input type="checkbox" value="${a}" class="ar" ${(i.areas||[]).includes(a)?'checked':''}> <span style="color:${corDa(a)}">●</span> ${AREAS[a]}</label>`).join('')}</div>
+    <label class="check" style="margin-top:12px"><input type="checkbox" id="ativo" ${i.ativo?'checked':''}> Ativo (desmarque para arquivar)</label>
+    <br><div class="linha"><button class="btn verde" id="ok">Salvar</button><button class="btn sec" data-fechar>Cancelar</button>${i.id?'<button class="btn perigo" id="del" style="margin-left:auto">Excluir</button>':''}</div>`, (el, fechar) => {
+    $('#ok',el).onclick = async () => {
+      const v = k => $('#'+k,el)?.value ?? null;
+      const d = { tipo, titulo:v('titulo')?.trim(), categoria:v('categoria')||null, autor:v('autor')||null, ano:v('ano')?Number(v('ano')):null, resumo:v('resumo'), dores:v('dores'), objetivo:v('objetivo'), quando_usar:v('quando_usar'), passo_a_passo:v('passo_a_passo'), areas:$$('.ar:checked',el).map(x=>x.value), ativo:$('#ativo',el).checked };
+      if (!d.titulo) return toast('Informe o título.');
+      const r = i.id ? await sb.from('biblioteca').update(d).eq('id', i.id) : await sb.from('biblioteca').insert(d);
+      if (r.error) return erro(r.error); fechar(); toast('Salvo.'); render();
+    };
+    $('#del',el)?.addEventListener('click', async () => { if (!confirm('Excluir definitivamente? (Tarefas já indicadas perdem o vínculo. Prefira arquivar.)')) return; await sb.from('biblioteca').delete().eq('id', i.id); fechar(); render(); });
+  });
+}
+
+/* ---------- Abacuque (chat) ---------- */
+async function chatAbacuque(el, c, coach){
+  const meuId = S.user.id;
+  let q = sb.from('abacuque_msgs').select('role,conteudo,created_at').eq('user_id', meuId).order('created_at').limit(80);
+  q = c ? q.eq('coachee_id', c.id) : q.is('coachee_id', null);
+  const { data: msgs } = await q;
+  const intro = coach
+    ? (c ? `Olá! Sou o Abacuque. Já conheço a anamnese, a Roda VP, as sessões e as tarefas de ${c.nome.split(' ')[0]}, além da sua biblioteca. Me conte o que aconteceu na sessão de hoje que eu sugiro o próximo passo, com ferramentas, livros e filmes.` : 'Olá! Sou o Abacuque, seu mentor de condução. Para falar de um coachee específico, abra a ficha dele e use a aba Abacuque. Aqui podemos conversar sobre condução em geral.')
+    : 'Oi! Eu sou o Abacuque. Posso te explicar como aplicar as ferramentas que o seu coach passou e onde encontrar cada coisa aqui no app. Pode perguntar sem receio!';
+  el.innerHTML = `${c||!coach?'':'<h1>Abacuque</h1>'}<div class="card chat"><div class="msgs" id="msgs"></div>
+    <form id="cf"><textarea id="chatIn" placeholder="${coach?'Descreva o caso ou a sessão de hoje…':'Escreva sua dúvida…'}"></textarea><button class="btn" id="env">Enviar</button></form>
+    ${coach?'':'<p class="small muted" style="margin:8px 0 0">O Abacuque ajuda com dúvidas sobre as ferramentas. Para todo o resto, fale com o seu coach.</p>'}</div>`;
+  const box = $('#msgs',el);
+  const add = (role, txt) => { const d=document.createElement('div'); d.className='msg '+role; d.textContent = txt; box.appendChild(d); box.scrollTop = box.scrollHeight; return d; };
+  add('assistant', intro); (msgs||[]).forEach(x=>add(x.role, x.conteudo));
+  const input = $('#chatIn',el);
+  input.addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); $('#cf',el).requestSubmit(); } });
+  $('#cf',el).onsubmit = async e => { e.preventDefault(); const t = input.value.trim(); if (!t) return; input.value=''; add('user', t); const w = add('assistant', 'Abacuque está pensando…'); $('#env',el).disabled = true;
+    try { const r = await chamar('abacuque', { mensagem: t, coachee_id: c?.id || null }); w.textContent = r.resposta; } catch(x){ w.textContent = 'Não consegui responder agora: ' + x.message; }
+    $('#env',el).disabled = false; box.scrollTop = box.scrollHeight; };
+}
+
+/* ================= COACHEE ================= */
+async function rotasCoachee(r){
+  const { data: me } = await sb.from('coachees').select('*').eq('user_id', S.user.id).maybeSingle();
+  if (!me) { app.innerHTML = `<div class="centro card">Não encontramos o seu processo. Fale com o seu coach.<br><br><button class="btn sec" id="s">Sair</button></div>`; $('#s').onclick=()=>sb.auth.signOut(); return; }
+  const nav = [['inicio','Meu progresso'],['tarefas','Minhas tarefas'],['aplicar','Como aplicar'],['abacuque','Abacuque']];
+  if (me.status==='encerrado') nav.push(['jornada','Minha jornada']);
+  app.innerHTML = topo(nav) + `<main id="m"><div class="muted">Carregando…</div></main>`; ligarSair();
+  const m = $('#m');
+  const { data: emSessao } = await sb.rpc('em_sessao', { cid: me.id });
+  if (emSessao) { m.innerHTML = `<div class="centro card" style="text-align:center"><img src="icon.svg" style="width:64px"><h2>Sua sessão está acontecendo agora</h2><p class="muted">Seu painel é atualizado assim que o seu coach finalizar e salvar a sessão de hoje. Aproveite este momento!</p></div>`; return; }
+  try {
+    const p = r[0] || 'inicio';
+    if (p==='tarefas') return await ceTarefas(m, me);
+    if (p==='aplicar') return await ceAplicar(m, me, r[1]);
+    if (p==='abacuque') return await chatAbacuque(m, me, false);
+    if (p==='jornada' && me.status==='encerrado') return await ceJornada(m, me);
+    return await ceInicio(m, me);
+  } catch(e){ erro(e); }
+}
+
+async function ceInicio(m, me){
+  const [{ data: rodas }, { data: focos }, { data: sess }, { data: prog }, { data: tar }] = await Promise.all([
+    sb.from('rodas').select('*').eq('coachee_id', me.id).order('created_at'),
+    sb.from('areas_foco').select('area,meta').eq('coachee_id', me.id).order('ordem'),
+    sb.from('sessoes').select('numero,data,resumo').eq('coachee_id', me.id).order('numero', { ascending:false }),
+    sb.from('progresso_area').select('area,nota,sessoes(numero)').eq('coachee_id', me.id),
+    sb.from('tarefas').select('status').eq('coachee_id', me.id),
+  ]);
+  const fin = sess?.length || 0, pct = Math.min(100, Math.round(fin/me.total_sessoes*100));
+  const ult = rodas?.at(-1), ini = rodas?.find(r=>r.momento==='inicial') || rodas?.[0];
+  const pend = (tar||[]).filter(t=>t.status!=='feita').length;
+  m.innerHTML = `<h1>Olá, ${esc(me.nome.split(' ')[0])}!</h1>
+  <div class="grid g3" style="margin-bottom:16px">
+    <div class="card"><div class="small muted">Seu processo</div><div style="font:600 28px Fraunces,serif">Sessão ${fin} de ${me.total_sessoes}</div><div class="barra" style="margin-top:8px"><i style="width:${pct}%"></i></div></div>
+    <div class="card"><div class="small muted">Tarefas em aberto</div><div style="font:600 28px Fraunces,serif">${pend}</div><a href="#/tarefas" class="small">Ver minhas tarefas →</a></div>
+    <div class="card"><div class="small muted">Dúvida sobre uma ferramenta?</div><a href="#/aplicar" class="small">Veja o passo a passo em Como aplicar →</a><br><a href="#/abacuque" class="small">ou pergunte ao Abacuque →</a></div>
+  </div>
+  ${ult?`<div class="card"><h2>Sua Roda VP</h2><div class="roda-wrap"><div class="roda">${rodaSVG(ult.notas,{selecionadas:(focos||[]).map(f=>f.area), comparar: ini!==ult? ini.notas : null})}</div>
+    <div><h3>Suas 3 áreas de foco</h3>${(focos||[]).length? focos.map(f=>{ const h=(prog||[]).filter(p=>p.area===f.area && p.nota!=null).sort((a,b)=>(a.sessoes?.numero||0)-(b.sessoes?.numero||0)); return `<div class="card foco" style="border-left-color:${corDa(f.area)};padding:12px;margin-bottom:10px"><b>${AREAS[f.area]}</b><div class="small muted">Início: ${ini?.notas?.[f.area] ?? '–'}${h.length?` · Agora: <b style="color:var(--tinta)">${h.at(-1).nota}</b>`:''}</div>${f.meta?`<div class="small" style="margin-top:4px"><b>Meta:</b> ${esc(f.meta)}</div>`:''}</div>`; }).join('') : '<p class="small muted">Seu coach vai definir as áreas de foco com você.</p>'}
+    ${ini!==ult?'<p class="small muted">Linha tracejada = como você começou.</p>':''}</div></div></div>`:''}
+  <div class="card" style="margin-top:16px"><h2>Suas sessões</h2>${(sess||[]).length? sess.map(s=>`<div style="padding:10px 0;border-bottom:1px solid var(--linha)"><b>Sessão ${s.numero}</b> <span class="small muted">· ${fmtData(s.data)}</span>${s.resumo?`<div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(s.resumo)}</div>`:''}</div>`).join('') : '<p class="small muted">Os resumos das sessões aparecem aqui depois de cada encontro.</p>'}</div>`;
+}
+
+async function ceTarefas(m, me){
+  const { data: t } = await sb.from('tarefas').select('*, biblioteca(id,titulo,tipo)').eq('coachee_id', me.id).order('created_at', { ascending:false });
+  m.innerHTML = `<h1>Minhas tarefas</h1><p class="muted small">Registre aqui o que você fez em cada tarefa. Seu coach acompanha suas anotações.</p>
+  ${(t||[]).length? t.map(x=>`<div class="card" style="margin-bottom:12px" data-id="${x.id}"><div class="linha espaco"><div><b>${esc(x.titulo)}</b> ${x.area?`<span class="small" style="color:${corDa(x.area)}">● ${AREAS[x.area]}</span>`:''}</div>
+      <select data-k="status" style="width:auto">${[['pendente','Pendente'],['em_andamento','Em andamento'],['feita','Feita ✓']].map(([k,v])=>`<option value="${k}" ${x.status===k?'selected':''}>${v}</option>`).join('')}</select></div>
+    ${x.prazo?`<div class="small muted">Prazo: ${fmtData(x.prazo)}</div>`:''}
+    ${x.instrucoes?`<div class="small" style="white-space:pre-wrap;margin-top:6px">${esc(x.instrucoes)}</div>`:''}
+    ${x.biblioteca?`<a class="small" href="#/aplicar/${x.biblioteca.id}">Ver como aplicar: ${esc(x.biblioteca.titulo)} →</a>`:''}
+    <label>Minhas anotações</label><textarea data-k="anotacao_coachee" placeholder="O que eu fiz, o que percebi, o que senti…">${esc(x.anotacao_coachee)}</textarea>
+    <button class="btn mini" style="margin-top:8px" data-salvar>Salvar</button></div>`).join('') : '<div class="card vazio">Nenhuma tarefa por enquanto. Elas aparecem aqui depois das sessões.</div>'}`;
+  $$('[data-salvar]', m).forEach(b => b.onclick = async () => { const card = b.closest('[data-id]');
+    const { error } = await sb.from('tarefas').update({ status: $('[data-k=status]',card).value, anotacao_coachee: $('[data-k=anotacao_coachee]',card).value }).eq('id', card.dataset.id);
+    error? erro(error) : toast('Anotação salva. Seu coach vai ver.'); });
+}
+
+async function ceAplicar(m, me, itemId){
+  const { data: t } = await sb.from('tarefas').select('titulo, biblioteca(*)').eq('coachee_id', me.id).not('item_id','is',null);
+  const itens = []; (t||[]).forEach(x => { if (x.biblioteca && !itens.find(i=>i.id===x.biblioteca.id)) itens.push(x.biblioteca); });
+  const lembrete = `<div class="info-box" style="margin-top:16px">💬 <b>Fale com o seu coach.</b> Se ficou qualquer dúvida, leve para ele: conversar sobre a aplicação é parte importante do seu sucesso e do seu progresso. Nenhuma pergunta é boba.</div>`;
+  if (itemId) { const i = itens.find(x=>x.id===itemId); if (!i) { m.innerHTML='<div class="card vazio">Item não encontrado.</div>'; return; }
+    m.innerHTML = `<a href="#/aplicar" class="small muted">← Como aplicar</a><div class="card" style="margin-top:8px"><span class="chip">${i.tipo}</span><h1 style="margin-top:8px">${esc(i.titulo)}</h1>${i.autor?`<div class="muted">${esc(i.autor)}${i.ano?` · ${i.ano}`:''}</div>`:''}
+      ${i.objetivo?`<h3 class="secao">Para que serve</h3><div class="passo">${esc(i.objetivo)}</div>`:''}
+      ${i.resumo?`<h3 class="secao">${i.tipo==='ferramenta'?'O que é':'Sobre'}</h3><div class="passo">${esc(i.resumo)}</div>`:''}
+      <h3 class="secao">${i.tipo==='ferramenta'?'Passo a passo':'Como aproveitar'}</h3><div class="passo">${i.passo_a_passo?esc(i.passo_a_passo):'<span class="muted">Seu coach vai te orientar sobre este item.</span>'}</div>
+      ${lembrete}<div class="linha" style="margin-top:12px"><a class="btn sec" href="#/abacuque">Tirar dúvida com o Abacuque</a></div></div>`; return; }
+  m.innerHTML = `<h1>Como aplicar</h1><p class="muted small">Toque numa ferramenta, livro ou filme que o seu coach passou para ver a explicação completa.</p>
+    ${itens.length? `<div class="grid g2">${itens.map(i=>`<a class="card" href="#/aplicar/${i.id}" style="text-decoration:none"><span class="chip">${i.tipo}</span><h3 style="margin-top:8px">${esc(i.titulo)}</h3><div class="small muted">${esc((i.resumo||'').slice(0,140))}</div></a>`).join('')}</div>` : '<div class="card vazio">Quando o seu coach indicar ferramentas, livros ou filmes, eles aparecem aqui.</div>'}${lembrete}`;
+}
+
+async function ceJornada(m, me){
+  const { data: rodas } = await sb.from('rodas').select('*').eq('coachee_id', me.id).order('created_at');
+  const ini = rodas?.find(r=>r.momento==='inicial') || rodas?.[0], fim = rodas?.at(-1);
+  m.innerHTML = `<h1>Minha jornada</h1><p class="muted">Veja quem você era no começo e quem você é agora.</p>
+    <div class="card"><h2>Linha do tempo</h2><div id="g">Carregando…</div></div>
+    ${ini&&fim&&ini!==fim?`<div class="card" style="margin-top:16px"><h2>Roda VP: começo × fim</h2><div class="roda-wrap"><div class="roda">${rodaSVG(fim.notas,{comparar:ini.notas})}</div><div>${ORDEM.map(a=>{const d=(fim.notas[a]||0)-(ini.notas[a]||0);return `<div class="linha espaco small"><span>${AREAS[a]}</span><b>${ini.notas[a]??'–'} → ${fim.notas[a]??'–'} <span style="color:${d>0?'var(--ok)':'var(--tinta3)'}">${d>0?'+'+d:''}</span></b></div>`}).join('')}<p class="small muted">Linha tracejada = como você começou.</p></div></div></div>`:''}`;
+  $('#g',m).innerHTML = await galeriaFotos(me.id);
+}
+
+/* ================= início ================= */
+await carregarSessao();
+if (location.hash.includes('type=recovery')) location.hash = '#/nova-senha';
+render();
+</script>
+</body>
+</html>
