@@ -210,7 +210,10 @@ async function carregarSessao(){
   S.user = session?.user || null; S.perfil = null;
   if (S.user) { const { data } = await sb.from('profiles').select('*').eq('id', S.user.id).maybeSingle(); S.perfil = data; }
 }
-sb.auth.onAuthStateChange((ev)=>{ if(ev==='SIGNED_OUT'){ S.user=null; S.perfil=null; render(); } });
+sb.auth.onAuthStateChange((ev)=>{
+  if(ev==='SIGNED_OUT'){ S.user=null; S.perfil=null; render(); }
+  if(ev==='PASSWORD_RECOVERY'){ setTimeout(async()=>{ await carregarSessao(); location.hash='#/nova-senha'; render(); }, 0); }
+});
 window.addEventListener('hashchange', render);
 
 function topo(itens){
@@ -246,7 +249,7 @@ async function telaLogin(){
   caixa.innerHTML = `<h2>Entrar</h2><form id="f"><label>E-mail</label><input name="email" type="email" required autocomplete="email"><label>Senha</label><input name="password" type="password" required autocomplete="current-password"><br><br><button class="btn" style="width:100%;justify-content:center">Entrar</button></form>
   <p class="small muted" style="margin-top:14px">Esqueceu a senha? <a href="#" id="esq">Recuperar (coach)</a>. Coachee: peça um novo link ao seu coach.</p>`;
   $('#f').onsubmit = async e => { e.preventDefault(); const f=Object.fromEntries(new FormData(e.target)); const { error } = await sb.auth.signInWithPassword(f); if(error) return toast('E-mail ou senha incorretos.'); await carregarSessao(); location.hash='#/'; render(); };
-  $('#esq').onclick = async e => { e.preventDefault(); const email = $('[name=email]').value; if(!email) return toast('Digite seu e-mail acima.'); const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin+location.pathname+'#/nova-senha' }); error? erro(error) : toast('Enviamos um link de recuperação para o seu e-mail.', 4000); };
+  $('#esq').onclick = async e => { e.preventDefault(); const email = $('[name=email]').value; if(!email) return toast('Digite seu e-mail acima.'); const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin+location.pathname }); error? erro(error) : toast('Enviamos um link de recuperação para o seu e-mail.', 4000); };
 }
 
 async function telaConvite(token){
@@ -271,7 +274,7 @@ async function telaNovaSenha(){
 const NAV_COACH = [['coachees','Coachees'],['biblioteca/ferramenta','Biblioteca'],['abacuque','Abacuque']];
 
 async function rotasCoach(r){
-  if (r[0]==='nova-senha') return telaNovaSenha();
+  if (r[0]==='nova-senha' || r[0]==='senha') return telaNovaSenha();
   if (!r[0] || r[0]==='inicio') { location.hash = '#/coachees'; return; }
   app.innerHTML = topo(NAV_COACH) + `<main id="m"><div class="muted">Carregando…</div></main>`; ligarSair();
   const m = $('#m');
@@ -713,6 +716,16 @@ async function abaEncerramento(el, c){
 
 /* ---------- Biblioteca ---------- */
 const TIPOS = { ferramenta:'Ferramentas', livro:'Livros', filme:'Filmes' };
+function linksOnde(i){
+  const q = encodeURIComponent(i.titulo + (i.tipo==='livro' && i.autor ? ' ' + i.autor : ''));
+  if (i.tipo==='filme') return `<a target="_blank" rel="noopener" href="https://www.justwatch.com/br/busca?q=${encodeURIComponent(i.titulo)}">Ver disponibilidade atualizada ↗</a>`;
+  if (i.tipo==='livro') return `<a target="_blank" rel="noopener" href="https://www.amazon.com.br/s?k=${q}&i=stripbooks">Buscar na Amazon ↗</a> · <a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=bks&q=${q}">Google Livros ↗</a>`;
+  return '';
+}
+function ondeHTML(i, cls='small'){
+  if (i.tipo==='ferramenta') return '';
+  return `<div class="${cls}"><b>${i.tipo==='filme'?'Onde assistir':'Onde encontrar'}:</b> ${esc(i.onde_encontrar||'')}${i.tipo==='filme'&&i.onde_atualizado?` <span class="muted">(consultado em ${fmtData(i.onde_atualizado)}; os catálogos mudam)</span>`:''}<br>${linksOnde(i)}</div>`;
+}
 async function coachBiblioteca(m, tipo){
   const { data: itens, error } = await sb.from('biblioteca').select('*').eq('tipo', tipo).order('categoria').order('titulo'); if (error) throw error;
   const cats = [...new Set(itens.map(i=>i.categoria).filter(Boolean))].sort();
@@ -726,6 +739,7 @@ async function coachBiblioteca(m, tipo){
       ${i.autor||i.ano?`<div class="small muted">${esc(i.autor||'')}${i.ano?` · ${i.ano}`:''}</div>`:''}
       ${i.resumo?`<div class="small">${esc(i.resumo)}</div>`:''}
       ${i.dores?`<div class="small"><b>Dores que trabalha:</b> ${esc(i.dores)}</div>`:''}
+      ${ondeHTML(i)}
       ${(i.areas||[]).length?`<div class="linha small">${i.areas.map(a=>`<span style="color:${corDa(a)}">● ${AREAS[a]}</span>`).join(' ')}</div>`:''}
       <div class="linha"><button class="btn sec mini" data-ed="${i.id}">Editar</button>${i.passo_a_passo?'<span class="small muted">passo a passo ✓</span>':tipo==='ferramenta'?'<span class="small" style="color:var(--aviso)">sem passo a passo</span>':''}${i.ativo?'':'<span class="chip">arquivado</span>'}</div></div>`).join('')
       : `<div class="card vazio" style="grid-column:1/-1">${itens.length?'Nada encontrado com esses filtros.':`Nenhum item em ${TIPOS[tipo]} ainda.`}</div>`;
@@ -744,12 +758,13 @@ function formItem(tipo, i){
     <label>Dores que ${ferr?'trabalha':'ajuda a resolver'}</label><textarea id="dores">${esc(i.dores)}</textarea>
     ${ferr?`<label>Objetivo</label><textarea id="objetivo">${esc(i.objetivo)}</textarea><label>Quando usar</label><textarea id="quando_usar">${esc(i.quando_usar)}</textarea>`:''}
     <label>${ferr?'Passo a passo de aplicação (o coachee vê em "Como aplicar")':'Como aproveitar / o que observar (o coachee vê em "Como aplicar")'}</label><textarea id="passo_a_passo" style="min-height:160px" placeholder="1. …\n2. …\n3. …">${esc(i.passo_a_passo)}</textarea>
+    ${ferr?'':`<label>${tipo==='filme'?'Onde assistir (streaming, aluguel, grátis)':'Onde encontrar'}</label><textarea id="onde_encontrar" style="min-height:60px">${esc(i.onde_encontrar)}</textarea>`}
     <label>Áreas da Roda VP</label><div class="grid g3">${ORDEM.map(a=>`<label class="check" style="margin:0"><input type="checkbox" value="${a}" class="ar" ${(i.areas||[]).includes(a)?'checked':''}> <span style="color:${corDa(a)}">●</span> ${AREAS[a]}</label>`).join('')}</div>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="ativo" ${i.ativo?'checked':''}> Ativo (desmarque para arquivar)</label>
     <br><div class="linha"><button class="btn verde" id="ok">Salvar</button><button class="btn sec" data-fechar>Cancelar</button>${i.id?'<button class="btn perigo" id="del" style="margin-left:auto">Excluir</button>':''}</div>`, (el, fechar) => {
     $('#ok',el).onclick = async () => {
       const v = k => $('#'+k,el)?.value ?? null;
-      const d = { tipo, titulo:v('titulo')?.trim(), categoria:v('categoria')||null, autor:v('autor')||null, ano:v('ano')?Number(v('ano')):null, resumo:v('resumo'), dores:v('dores'), objetivo:v('objetivo'), quando_usar:v('quando_usar'), passo_a_passo:v('passo_a_passo'), areas:$$('.ar:checked',el).map(x=>x.value), ativo:$('#ativo',el).checked };
+      const d = { tipo, titulo:v('titulo')?.trim(), categoria:v('categoria')||null, autor:v('autor')||null, ano:v('ano')?Number(v('ano')):null, resumo:v('resumo'), dores:v('dores'), objetivo:v('objetivo'), quando_usar:v('quando_usar'), passo_a_passo:v('passo_a_passo'), ...(ferr?{}:{ onde_encontrar:v('onde_encontrar'), onde_atualizado: v('onde_encontrar')!==(i.onde_encontrar??'') ? new Date().toISOString().slice(0,10) : (i.onde_atualizado||null) }), areas:$$('.ar:checked',el).map(x=>x.value), ativo:$('#ativo',el).checked };
       if (!d.titulo) return toast('Informe o título.');
       const r = i.id ? await sb.from('biblioteca').update(d).eq('id', i.id) : await sb.from('biblioteca').insert(d);
       if (r.error) return erro(r.error); fechar(); toast('Salvo.'); render();
@@ -846,6 +861,7 @@ async function ceAplicar(m, me, itemId){
     m.innerHTML = `<a href="#/aplicar" class="small muted">← Como aplicar</a><div class="card" style="margin-top:8px"><span class="chip">${i.tipo}</span><h1 style="margin-top:8px">${esc(i.titulo)}</h1>${i.autor?`<div class="muted">${esc(i.autor)}${i.ano?` · ${i.ano}`:''}</div>`:''}
       ${i.objetivo?`<h3 class="secao">Para que serve</h3><div class="passo">${esc(i.objetivo)}</div>`:''}
       ${i.resumo?`<h3 class="secao">${i.tipo==='ferramenta'?'O que é':'Sobre'}</h3><div class="passo">${esc(i.resumo)}</div>`:''}
+      ${i.tipo!=='ferramenta'?`<h3 class="secao">${i.tipo==='filme'?'Onde assistir':'Onde encontrar'}</h3>${ondeHTML(i,'passo')}`:''}
       <h3 class="secao">${i.tipo==='ferramenta'?'Passo a passo':'Como aproveitar'}</h3><div class="passo">${i.passo_a_passo?esc(i.passo_a_passo):'<span class="muted">Seu coach vai te orientar sobre este item.</span>'}</div>
       ${lembrete}<div class="linha" style="margin-top:12px"><a class="btn sec" href="#/abacuque">Tirar dúvida com o Abacuque</a></div></div>`; return; }
   m.innerHTML = `<h1>Como aplicar</h1><p class="muted small">Toque numa ferramenta, livro ou filme que o seu coach passou para ver a explicação completa.</p>
