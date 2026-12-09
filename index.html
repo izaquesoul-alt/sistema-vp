@@ -802,6 +802,7 @@ async function abaMetas(el, c){
   const cmp = c.compromisso_em;
   el.innerHTML = `<div class="card" style="margin-bottom:14px"><div class="linha espaco"><h2 style="margin:0">Metas e marcos</h2><span class="linha"><a class="btn sec mini" href="#/c/${c.id}/mapa">🗺️ Meu Mapa VP (imprimir)</a></span></div>
     <div class="${cmp?'info-box':'aviso-box'} small" style="margin-top:10px">${cmp?`✍️ <b>Termo de compromisso aceito</b> pelo coachee em ${new Date(cmp).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}. <a href="#" id="pedirAceite">Pedir novo aceite</a> (se o plano mudou).`:`✍️ <b>Termo de compromisso:</b> aguardando o coachee tocar em "Eu me comprometo" no painel dele. O botão aparece depois que a sessão com as metas for finalizada.`}</div>
+    <p class="small" style="margin:8px 0 0">🌅 <b>Aviso diário do Devocional:</b> ${c.devocional===true?'<span class="chip ok">aceitou receber</span>':c.devocional===false?'<span class="chip">preferiu não receber</span>':'<span class="chip aviso">ainda não respondeu</span>'}</p>
     <p class="small muted" style="margin:6px 0 12px">Divida cada meta em marcos com data (ex.: um por mês). Nas sessões de acompanhamento, marque se o coachee cumpriu.</p>
     <div class="grid g3"><div><div class="small muted">Progresso geral</div><div style="font:600 28px Fraunces,serif">${progMarcos(ms)}%</div><div class="barra"><i style="width:${progMarcos(ms)}%"></i></div></div>
     <div class="small" style="align-self:center">✅ ${n('cumprido')} cumpridos · 🟡 ${n('parcial')} em parte<br>❌ ${n('nao_cumprido')} não cumpridos · ⏳ ${n('pendente')} em andamento</div>
@@ -1275,7 +1276,7 @@ async function coachDevocional(m, area){
   const lista = ms || [];
   if (!area) {
     const { data: lidas } = await sb.from('mensagens_lidas').select('user_id,lida_em').gte('lida_em', new Date(Date.now()-7*86400e3).toISOString().slice(0,10));
-    m.innerHTML = `<h1>Devocional VP</h1><p class="muted" style="margin-top:-4px">Mensagens diárias para cada área da vida. O coachee recebe, todo dia, a mensagem do dia (1 a 30) das <b>3 áreas que ele está trabalhando</b>. Se as áreas mudarem, as mensagens mudam junto.</p>
+    m.innerHTML = `<h1>Devocional VP</h1><p class="muted" style="margin-top:-4px">Mensagens diárias para cada área da vida. O coachee recebe, todo dia, a mensagem do dia (1 a 30) das <b>3 áreas que ele está trabalhando</b>. Se as áreas mudarem, as mensagens mudam junto. Fica aberto para todos os coachees; o <b>aviso diário às 7h</b> é opcional e só vai para quem aceitar no painel.</p>
     <div class="info-box small" style="margin-bottom:14px">Hoje é o <b>dia ${diaDevocional()}</b> do devocional (no dia 31, repete o 30). Nos últimos 7 dias, os coachees abriram mensagens <b>${(lidas||[]).length}</b> vez(es).</div>
     ${GRUPOS.map(g=>`<h3 style="color:${g.cor};margin-top:18px">${g.nome}</h3><div class="grid g3">${g.areas.map(a=>{ const n = lista.filter(x=>x.area===a).length; return `<a class="card coachee-card" href="#/devocional/${a}" style="text-decoration:none;border-left:5px solid ${g.cor}"><div class="linha espaco"><b>${AREAS[a]}</b><span class="chip ${n===30?'ok':''}">${n} de 30</span></div><div class="barra" style="margin-top:8px"><i style="width:${Math.round(n/30*100)}%;background:${g.cor}"></i></div></a>`; }).join('')}</div>`).join('')}`;
     return;
@@ -1342,6 +1343,16 @@ function editarMensagem(area, dia, x){
   });
 }
 
+function conviteDevocional(me){
+  if (me.devocional===true) return `<p class="small muted" style="margin:6px 0 0">🔔 Você recebe o aviso do devocional todo dia às 7h. <a href="#" data-devo="0">Parar de receber o aviso</a></p>`;
+  if (me.devocional===false) return `<p class="small muted" style="margin:6px 0 0">🔕 Aviso diário desligado. <a href="#" data-devo="1">Quero receber o aviso às 7h</a></p>`;
+  return `<div class="info-box small" style="margin-top:10px">🎁 <b>Bônus:</b> quer receber um aviso todo dia às 7h quando o devocional chegar? <span class="linha" style="margin-top:8px"><button class="btn verde mini" data-devo="1">Quero receber</button><button class="btn sec mini" data-devo="0">Agora não</button></span></div>`;
+}
+function ligarConviteDevocional(m, me){
+  m.querySelectorAll('[data-devo]').forEach(b => b.addEventListener('click', async e => { e.preventDefault(); const v = b.dataset.devo==='1';
+    const { error } = await sb.rpc('definir_devocional', { p: v }); if (error) return erro(error);
+    toast(v ? 'Pronto! Você vai receber o aviso todo dia às 7h.' : 'Tudo bem! O devocional continua aqui para você abrir quando quiser.'); render(); }));
+}
 async function ceMensagem(m, me, diaParam){
   const hoje = diaDevocional(); const dia = Math.min(Math.max(Number(diaParam)||hoje,1), 30);
   const [{ data: focos }, { data: ms }] = await Promise.all([
@@ -1358,10 +1369,12 @@ async function ceMensagem(m, me, diaParam){
       ${x.texto?`<div class="passo" style="font-size:16px">${esc(x.texto)}</div>`:''}
       ${au?`<audio controls src="${au}" style="width:100%;margin-top:10px"></audio>`:''}
       ${videoHTML(x.video_url)}</div>`; }));
-  m.innerHTML = `<div class="linha espaco"><h1 style="margin:0">🌅 Mensagem do dia</h1>${seq?`<span class="chip ok">🔥 ${seq} dia(s) seguido(s)</span>`:''}</div>
+  m.innerHTML = `<div class="linha espaco"><h1 style="margin:0">🌅 Devocional</h1>${seq?`<span class="chip ok">🔥 ${seq} dia(s) seguido(s)</span>`:''}</div>
     <div class="linha espaco" style="margin:10px 0 16px"><a class="btn sec mini ${dia<=1?'oculto':''}" href="#/mensagem/${dia-1}">← Dia ${dia-1}</a><b>Dia ${dia}${dia===hoje?' · hoje':''}</b><a class="btn sec mini ${dia>=hoje?'oculto':''}" href="#/mensagem/${dia+1}">Dia ${dia+1} →</a></div>
     ${!areas.length ? '<div class="card vazio">As mensagens aparecem quando o seu coach definir as suas 3 áreas de foco.</div>' : cards.length ? cards.join('') : `<div class="card vazio">Ainda não há mensagem para o dia ${dia} nas suas áreas. Volte amanhã!</div>`}
-    <p class="small muted">As mensagens acompanham as áreas que você está trabalhando: ${areas.map(a=>AREAS[a]).join(', ') || '—'}.</p>`;
+    <p class="small muted">As mensagens acompanham as áreas que você está trabalhando: ${areas.map(a=>AREAS[a]).join(', ') || '—'}.</p>
+    ${conviteDevocional(me)}`;
+  ligarConviteDevocional(m, me);
   if (doDia.length) await sb.from('mensagens_lidas').upsert(doDia.map(x=>({ mensagem_id: x.id, user_id: S.user.id })), { onConflict:'user_id,mensagem_id,lida_em', ignoreDuplicates:true });
 }
 
@@ -1496,7 +1509,7 @@ async function chatHabacuque(el, c, coach){
 async function rotasCoachee(r){
   const { data: me } = await sb.from('coachees').select('*').eq('user_id', S.user.id).maybeSingle();
   if (!me) { app.innerHTML = `<div class="centro card">Não encontramos o seu processo. Fale com o seu coach.<br><br><button class="btn sec" id="s">Sair</button></div>`; $('#s').onclick=()=>sb.auth.signOut(); return; }
-  const nav = [['inicio','Meu progresso'],['mensagem','Mensagem do dia'],['tarefas','Minhas tarefas'],['mapa','Meu Mapa VP'],['aplicar','Como aplicar'],['abacuque','Habacuque']];
+  const nav = [['inicio','Meu progresso'], ['mensagem','Devocional'],['tarefas','Minhas tarefas'],['mapa','Meu Mapa VP'],['aplicar','Como aplicar'],['abacuque','Habacuque']];
   if (me.status==='encerrado') nav.push(['jornada','Minha jornada']);
   app.innerHTML = topo(nav) + `<main id="m"><div class="muted">Carregando…</div></main>`; ligarSair();
   const m = $('#m');
@@ -1533,7 +1546,7 @@ async function ceInicio(m, me){
     <div class="linha"><a class="btn sec mini" target="_blank" rel="noopener" href="${gcalLink(pa,'Sessão de coaching','Sessão do meu processo de coaching. SVP: '+APP_URL())}">Adicionar à minha agenda</a><button class="btn sec mini" id="icsCe">Baixar .ics</button></div></div></div>`:''}
   ${(focos||[]).some(f=>f.meta) && !me.compromisso_em ? `<div class="card" style="margin-bottom:16px;border-left:5px solid var(--laranja)"><h2>✍️ Meu compromisso</h2><p>Eu, <b>${esc(me.nome)}</b>, me comprometo com as metas que defini no meu processo:</p><ul>${(focos||[]).filter(f=>f.meta).map(f=>`<li><b>${AREAS[f.area]}:</b> ${esc(f.meta)}${f.prazo?` (até ${fmtData(f.prazo)})`:''}</li>`).join('')}</ul><p class="small muted">Vou realizar as ações combinadas, registrar meu progresso no SVP e falar com meu coach quando tiver dificuldade.</p><button class="btn verde" id="aceitarCmp">Eu me comprometo</button></div>` : ''}
   ${(focos||[]).some(f=>f.crenca_nova) ? `<div class="card" style="margin-bottom:16px;background:#fbfaf6"><div class="small muted">Minhas frases para hoje</div>${(focos||[]).filter(f=>f.crenca_nova).map(f=>`<div style="font:600 17px Fraunces,serif;margin:6px 0">"${esc(f.crenca_nova)}"</div>`).join('')}</div>` : ''}
-  <a class="card" href="#/mensagem" style="display:block;text-decoration:none;margin-bottom:16px;background:linear-gradient(90deg,#fff7e6,#fff);border-left:5px solid var(--laranja)"><div class="linha espaco"><div><div style="font:600 19px Fraunces,serif">🌅 Mensagem do dia</div><div class="small muted">Uma palavra para cada área que você está transformando.</div></div><span class="btn mini">Abrir</span></div></a>
+  <div class="card" style="margin-bottom:16px;background:linear-gradient(90deg,#fff7e6,#fff);border-left:5px solid var(--laranja)"><a href="#/mensagem" style="display:block;text-decoration:none;color:inherit"><div class="linha espaco"><div><div style="font:600 19px Fraunces,serif">🌅 Devocional de hoje</div><div class="small muted">Uma palavra para cada área que você está transformando.</div></div><span class="btn mini">Abrir</span></div></a>${conviteDevocional(me)}</div>
   <div class="card" id="cardPushCe" style="margin-bottom:16px"></div>
   <div class="grid g3" style="margin-bottom:16px">
     <div class="card"><div class="small muted">Seu processo</div><div style="font:600 28px Fraunces,serif">Sessão ${fin} de ${me.total_sessoes}</div><div class="barra" style="margin-top:8px"><i style="width:${pct}%"></i></div></div>
@@ -1547,6 +1560,7 @@ async function ceInicio(m, me){
   <div class="card" style="margin-top:16px"><h2>Suas sessões</h2>${(sess||[]).length? sess.map(s=>`<div style="padding:10px 0;border-bottom:1px solid var(--linha)"><b>Sessão ${s.numero}</b> <span class="small muted">· ${fmtData(s.data)}</span>${s.resumo?`<div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(s.resumo)}</div>`:''}</div>`).join('') : '<p class="small muted">Os resumos das sessões aparecem aqui depois de cada encontro.</p>'}</div>`;
   $('#icsCe', m)?.addEventListener('click', () => baixarICS(pa, 'Sessão de coaching', 'Sessão do meu processo de coaching. SVP: '+APP_URL()));
   cardNotificacoes($('#cardPushCe', m), 'coachee');
+  ligarConviteDevocional(m, me);
   $('#aceitarCmp', m)?.addEventListener('click', async () => { const { error } = await sb.rpc('aceitar_compromisso'); if (error) return erro(error); toast('Compromisso registrado. Conte com seu coach!'); render(); });
   $('#entAreasCe', m)?.addEventListener('click', () => modalAreas());
 }
