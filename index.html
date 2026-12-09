@@ -82,7 +82,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:#
 .tabela th{font-size:12px;color:var(--tinta3);text-transform:uppercase;letter-spacing:.4px}
 .coachee-card{cursor:pointer;transition:.15s} .coachee-card:hover{border-color:#c5cad3;transform:translateY(-1px)}
 .barra{height:7px;background:#eceef1;border-radius:9px;overflow:hidden}.barra>i{display:block;height:100%;background:var(--ok)}
-.modal-fundo{position:fixed;inset:0;background:rgba(17,24,39,.45);display:flex;align-items:flex-start;justify-content:center;padding:5vh 14px;z-index:50;overflow:auto}
+.modal-fundo{position:fixed;inset:0;background:rgba(17,24,39,.45);display:flex;align-items:flex-start;justify-content:center;padding:5vh 14px;z-index:70;overflow:auto}
 .modal{background:#fff;border-radius:16px;max-width:720px;width:100%;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 18px;border-radius:10px;z-index:99;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .chat{display:flex;flex-direction:column;height:min(70vh,640px)}
@@ -104,6 +104,21 @@ input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:#
 .logo-roda{width:34px;height:34px}
 .vazio{text-align:center;padding:30px 10px;color:var(--tinta3)}
 .oculto{display:none!important}
+.conducao{position:fixed;inset:0;background:#141c26;color:#f3f4f6;z-index:60;display:flex;flex-direction:column}
+.conducao .topoC{display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid #2b3644;flex-wrap:wrap}
+.conducao .corpoC{flex:1;overflow:auto;padding:26px 20px;max-width:980px;width:100%;margin:0 auto}
+.conducao .rodapeC{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #2b3644;flex-wrap:wrap}
+.conducao h2{font:600 30px/1.2 Fraunces,serif;color:#fff;margin:6px 0 12px}
+.conducao .perg{font-size:21px;line-height:1.5;margin:10px 0;padding:12px 16px;background:#1e2936;border-radius:12px;border-left:4px solid var(--azul)}
+.conducao .desc{font-size:16px;color:#cbd2db}
+.conducao .crono{font:600 22px Inter,monospace;padding:4px 12px;border-radius:10px;background:#1e2936}
+.conducao .crono.estourou{background:#7a3d0c;color:#ffd7a8}
+.conducao .btn.sec{background:#1e2936;color:#f3f4f6;border-color:#2b3644}
+.conducao textarea{background:#0f151d;color:#f3f4f6;border-color:#2b3644}
+.conducao .script{white-space:pre-wrap;font-size:18px;line-height:1.7;background:#0f151d;border-radius:12px;padding:16px 18px;margin-top:12px;max-height:55vh;overflow:auto}
+.conducao .pontos{background:#1e2936;border-radius:12px;padding:10px 14px;margin-bottom:16px;font-size:14px}
+.conducao .pontos .btn{display:none}
+.conducao .barraC{height:5px;background:#2b3644}.conducao .barraC>i{display:block;height:100%;background:var(--ok)}
 @media print{ .topo,.abas,.noprint,.painel-fam,.toast{display:none!important} body,html{background:#fff} main{padding:0;max-width:none} .card{break-inside:avoid;border:1px solid #ddd;box-shadow:none} .layout-ficha{grid-template-columns:1fr!important} a{text-decoration:none} }
 .mapa h1{margin-bottom:2px}.mapa .area{border-left:6px solid;padding-left:14px;margin:16px 0}
 </style>
@@ -972,6 +987,63 @@ async function contextoSessao(c, s, focos){
   </div>`;
 }
 
+
+function conduzir(rot, s, c, fx, ctxHTML, marcar){
+  const et = rot.etapas || []; if (!et.length) return toast('Este roteiro não tem etapas.');
+  let i = Math.max(0, et.findIndex((_,k)=>!(s.roteiro_check||{})[k])); if (i<0) i = 0;
+  const inicioTotal = Date.now(); let inicioEtapa = Date.now(); let wake = null;
+  try { navigator.wakeLock?.request('screen').then(w => wake = w).catch(()=>{}); } catch {}
+  const ov = document.createElement('div'); ov.className = 'conducao'; document.body.appendChild(ov);
+  const fmt = ms => { const t=Math.max(0,Math.floor(ms/1000)); return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`; };
+  const notas = {};
+  const pintar = async () => {
+    const e = et[i];
+    let scriptHTML = '';
+    for (const a of (e.acoes||[]).filter(a=>a.startsWith('item:'))) {
+      const { data: it } = await sb.from('biblioteca').select('titulo,passo_a_passo').eq('id', a.slice(5)).maybeSingle();
+      if (it) scriptHTML += `<details open style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">📖 ${esc(it.titulo)} · roteiro para ler</summary><div class="script">${esc(it.passo_a_passo||'')}</div></details>`;
+    }
+    ov.innerHTML = `<div class="barraC"><i style="width:${Math.round(i/et.length*100)}%"></i></div>
+      <div class="topoC"><b>${esc(c.nome.split(' ')[0])} · Sessão ${s.numero}</b><span style="color:#9aa3ae">Etapa ${i+1} de ${et.length}</span>
+        <span style="margin-left:auto;color:#9aa3ae">Sessão <span id="cTot" class="crono" style="font-size:16px">00:00</span></span>
+        <span>Etapa <span id="cEt" class="crono">00:00</span> / ${e.minutos||0} min</span>
+        <button class="btn sec mini" id="cSair">✕ Sair</button></div>
+      <div class="corpoC">
+        ${i===0 && ctxHTML ? `<details class="pontos"><summary style="cursor:pointer">📌 Contexto e pontos de atenção</summary>${ctxHTML}</details>` : ''}
+        <div style="color:#9aa3ae;font-size:14px">${esc(rot.titulo)}</div>
+        <h2>${i+1}. ${esc(e.titulo)}</h2>
+        <div class="desc">${esc(e.descricao||'')}</div>
+        ${(e.perguntas||[]).map(q=>`<div class="perg">${esc(q)}</div>`).join('')}
+        ${scriptHTML}
+        ${(e.acoes||[]).filter(a=>ACOES_ROT[a]).length?`<div class="linha" style="margin-top:16px">${e.acoes.filter(a=>ACOES_ROT[a]).map(a=>`<button class="btn sec mini" data-ca="${a}">${ACOES_ROT[a]}</button>`).join('')}</div>`:''}
+        <label style="color:#cbd2db;margin-top:18px">Anotações desta etapa (vão para as suas anotações privadas)</label><textarea id="cNota" style="min-height:90px">${esc(notas[i]||'')}</textarea>
+      </div>
+      <div class="rodapeC"><button class="btn sec" id="cAnt" ${i===0?'disabled':''}>← Anterior</button>
+        <span style="color:#9aa3ae;font-size:13px">Setas ← → do teclado também navegam</span>
+        <button class="btn ${i===et.length-1?'verde':''}" id="cProx">${i===et.length-1?'Concluir condução ✓':'Próxima etapa →'}</button></div>`;
+    $('#cNota',ov).oninput = ev => notas[i] = ev.target.value;
+    $('#cSair',ov).onclick = () => fechar(false);
+    $('#cAnt',ov).onclick = () => ir(i-1);
+    $('#cProx',ov).onclick = async () => { await marcar(i, true); if (i===et.length-1) fechar(true); else ir(i+1); };
+    $$('[data-ca]',ov).forEach(b => b.onclick = () => { const a=b.dataset.ca;
+      if (a==='tarefas') { fx.tarefa(); return; } if (a==='foto') { fx.foto(); return; } if (a==='agendar') { fx.agendar(); return; }
+      if (confirm('Isso sai do modo condução e abre outra tela. Continuar?')) { fechar(false); if (a==='planejamento') fx.plano(); else if (a==='cadastro') fx.salvarAntes(`#/c/${c.id}/cadastro`); else if (a==='roda'||a==='focos') fx.salvarAntes(`#/c/${c.id}/estado`); else if (a==='vertarefas') fx.salvarAntes(`#/c/${c.id}/tarefas`); else if (a==='metas') fx.salvarAntes(`#/c/${c.id}/metas`); else if (a==='encerramento') fx.salvarAntes(`#/c/${c.id}/encerramento`); else if (a==='biblioteca') fx.salvarAntes('#/biblioteca/ferramenta'); } });
+  };
+  const ir = async k => { if (k<0 || k>=et.length) return; i = k; inicioEtapa = Date.now(); await pintar(); };
+  const tick = setInterval(() => { const tt=$('#cTot',ov), te=$('#cEt',ov); if (!tt) return; tt.textContent = fmt(Date.now()-inicioTotal); const de = Date.now()-inicioEtapa; te.textContent = fmt(de); te.classList.toggle('estourou', de > (et[i].minutos||0)*60000); }, 1000);
+  const tecla = ev => { if (ev.target.tagName==='TEXTAREA' || ev.target.tagName==='INPUT') return; if (ev.key==='ArrowRight') $('#cProx',ov)?.click(); if (ev.key==='ArrowLeft') ir(i-1); if (ev.key==='Escape') fechar(false); };
+  document.addEventListener('keydown', tecla);
+  const fechar = (concluiu) => {
+    clearInterval(tick); document.removeEventListener('keydown', tecla); try { wake?.release(); } catch {}
+    const txt = et.map((e,k)=>notas[k]?.trim() ? `• ${e.titulo}: ${notas[k].trim()}` : '').filter(Boolean).join('\n');
+    if (txt) { const sn = document.getElementById('sn'); if (sn) { sn.value = (sn.value ? sn.value + '\n\n' : '') + txt; } }
+    ov.remove();
+    if (txt) $('#salvarS')?.click();
+    if (concluiu) { toast('Roteiro concluído. Revise o resumo e finalize a sessão.'); document.getElementById('sr')?.scrollIntoView({behavior:'smooth'}); }
+  };
+  pintar();
+}
+
 const ACOES_ROT = { cadastro:'📋 Abrir cadastro', roda:'🎯 Abrir Roda VP', focos:'🎯 Áreas prioritárias', vertarefas:'📝 Ver anotações do coachee', tarefas:'➕ Criar tarefa', foto:'📷 Tirar foto', agendar:'📅 Agendar próxima', planejamento:'🧭 Ir ao planejamento', encerramento:'🏁 Abrir encerramento', biblioteca:'📚 Abrir Biblioteca', metas:'🏁 Metas e marcos' };
 function renderRoteiro(box, rot, s, c, fx, ctxHTML=''){
   if (!rot) { box.innerHTML = `<div class="card" style="margin-bottom:14px"><div class="small muted">Sem roteiro para esta sessão. Você pode criar um em Biblioteca › Roteiros das sessões.</div>${ctxHTML}</div>`; }
@@ -990,7 +1062,9 @@ function renderRoteiro(box, rot, s, c, fx, ctxHTML=''){
       ${(e.perguntas||[]).length?`<ul class="small" style="margin:6px 0 0 24px;color:var(--tinta2)">${e.perguntas.map(q=>`<li><i>${esc(q)}</i></li>`).join('')}</ul>`:''}
       ${(e.acoes||[]).length?`<div class="linha" style="margin:8px 0 0 24px">${e.acoes.filter(a=>ACOES_ROT[a]||a.startsWith('item:')).map(a=>`<button class="btn ${a.startsWith('item:')?'':'sec'} mini" data-acao="${a}">${a.startsWith('item:')?'📖 Abrir roteiro da ferramenta':ACOES_ROT[a]}</button>`).join('')}</div>`:''}
     </div>`).join('')}
+    <div class="linha" style="margin-top:10px"><button class="btn" id="btConduzir">▶ Conduzir sessão (tela cheia)</button><span class="small muted">Etapa por etapa, com cronômetro, perguntas em destaque e anotações.</span></div>
     <p class="small muted" style="margin:8px 0 0">As etapas marcadas ficam salvas. Para mudar o roteiro, vá em Biblioteca › Roteiros.</p></details>`;
+  $('#btConduzir', box).onclick = (ev) => { ev.preventDefault(); conduzir(rot, s, c, fx, ctxHTML, (i, v) => { chk[i] = v; s.roteiro_check = chk; const cb = $(`input[data-i="${i}"]`, box); if (cb) cb.checked = v; $('#rotProg',box).textContent = `${feitas()} de ${et.length} etapas`; return sb.from('sessoes').update({ roteiro_check: chk }).eq('id', s.id); }); };
   $$('input[data-i]', box).forEach(cb => cb.onchange = async () => { chk[cb.dataset.i] = cb.checked; s.roteiro_check = chk; $('#rotProg',box).textContent = `${feitas()} de ${et.length} etapas`; await sb.from('sessoes').update({ roteiro_check: chk }).eq('id', s.id); });
   $$('[data-acao]', box).forEach(b => b.onclick = async (ev) => { ev.preventDefault(); const a = b.dataset.acao;
     if (a.startsWith('item:')) { const { data: it } = await sb.from('biblioteca').select('titulo,resumo,passo_a_passo').eq('id', a.slice(5)).maybeSingle(); if (!it) return toast('Ferramenta não encontrada na Biblioteca.');
