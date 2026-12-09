@@ -730,10 +730,11 @@ async function abaEstado(el, c){
         <label>Situação atual</label><textarea data-k="situacao_atual">${esc(f.situacao_atual)}</textarea>
         <label>Meta / estado desejado</label><textarea data-k="meta">${esc(f.meta)}</textarea>
         <div class="grid" style="grid-template-columns:1fr 140px;gap:8px"><div><label>Como saberá que chegou</label><input data-k="indicador" value="${esc(f.indicador)}"></div><div><label>Prazo</label><input type="date" data-k="prazo" value="${esc(f.prazo)}"></div></div>
+        ${critHTML(f, true)}
         <button class="btn sec mini salvarFoco" style="margin-top:8px">Salvar</button>
         <div style="margin-top:12px"><b class="small">Progresso por sessão</b>${hist.length? hist.map(p=>`<div class="small" style="padding:6px 0;border-bottom:1px dashed var(--linha)"><b>Sessão ${p.sessoes?.numero}</b> · nota ${p.nota ?? '–'}${p.registro?`<br>${esc(p.registro)}`:''}</div>`).join('') : '<div class="small muted">O progresso aparece aqui conforme as sessões forem registradas.</div>'}</div>
       </div>`; }).join('') : '<div class="muted small">Nenhuma área selecionada ainda.</div>';
-    $$('.salvarFoco', el).forEach(b => b.onclick = async () => { const card=b.closest('.foco'); const upd={}; $$('[data-k]',card).forEach(t=>upd[t.dataset.k]=t.value||null); const { error } = await sb.from('areas_foco').update(upd).eq('id', card.dataset.id); error?erro(error):toast('Área salva.'); });
+    $$('.salvarFoco', el).forEach(b => b.onclick = async () => { const card=b.closest('.foco'); const upd={ criterios: lerCrit(card) }; $$('[data-k]',card).forEach(t=>upd[t.dataset.k]=t.value||null); const { error } = await sb.from('areas_foco').update(upd).eq('id', card.dataset.id); error?erro(error):toast('Área salva.'); });
   };
   desenhar(); listaSel(); renderFocos();
   if (editando) formNotas({}); else resumoLado();
@@ -790,6 +791,22 @@ function formTarefa(c, sessaoId, onSalvo){
 }
 
 
+
+const CRITERIOS_META = [
+  { k:'positiva', t:'Está no positivo', d:'A meta diz o que eu QUERO, e não o que eu não quero.' },
+  { k:'verificavel', t:'Sei como vou saber que cheguei', d:'Está claro o que vou ver, ouvir e sentir quando conseguir.' },
+  { k:'controle', t:'Está no meu controle', d:'Depende de mim começar e manter, sem precisar que outra pessoa mude.' },
+  { k:'ecologica', t:'É ecológica', d:'É boa para mim e para as pessoas ao meu redor, e vale o que posso perder ao conseguir.' },
+  { k:'prazo', t:'Tem prazo e contexto', d:'Está definido quando, onde e com quem vai acontecer.' },
+];
+function critHTML(f, editavel){
+  const c = f.criterios || {}; const n = CRITERIOS_META.filter(x=>c[x.k]).length;
+  return `<div class="crit" style="margin-top:10px;background:#f8f9fb;border-radius:10px;padding:10px 12px"><div class="small" style="font-weight:700;margin-bottom:4px">As 5 perguntas da meta <span class="${n===5?'chip ok':'chip'}" style="margin-left:4px">${n===5?'✓ meta bem formulada':n+' de 5'}</span></div>
+    ${CRITERIOS_META.map(x=>`<label class="check small" style="margin:4px 0;font-weight:400" title="${esc(x.d)}"><input type="checkbox" data-crit="${x.k}" ${c[x.k]?'checked':''} ${editavel?'':'disabled'}> <span><b>${x.t}</b><br><span class="muted">${x.d}</span></span></label>`).join('')}</div>`;
+}
+document.addEventListener('change', e => { const cb=e.target; if (!cb.dataset || cb.dataset.crit===undefined) return; const box = cb.closest('.crit'); const n = $$('[data-crit]:checked', box).length; const chip = $('.chip', box); chip.textContent = n===5?'✓ meta bem formulada':n+' de 5'; chip.className = n===5?'chip ok':'chip'; });
+const lerCrit = box => Object.fromEntries($$('[data-crit]', box).map(i=>[i.dataset.crit, i.checked]));
+
 let _roteirosCache = null;
 async function carregarRoteiros(force=false){
   if (_roteirosCache && !force) return _roteirosCache;
@@ -839,6 +856,7 @@ function planoHTML(focos, tars){
       <label>Estado desejado / meta</label><textarea data-k="meta" placeholder="Como esta área estará ao fim do processo?">${esc(f.meta)}</textarea>
       <label>Como vou saber que cheguei?</label><input data-k="indicador" value="${esc(f.indicador)}" placeholder="Sinal concreto, número, comportamento">
       <label>Prazo</label><input type="date" data-k="prazo" value="${esc(f.prazo)}">
+      ${critHTML(f, true)}
       <label>O que ajuda (recursos, forças)</label><textarea data-k="recursos" style="min-height:60px">${esc(f.recursos)}</textarea>
       <label>O que atrapalha (obstáculos, crenças)</label><textarea data-k="obstaculos" style="min-height:60px">${esc(f.obstaculos)}</textarea>
       <label>Primeiras ações (viram tarefas)</label>
@@ -885,13 +903,14 @@ async function editorSessao(el, c, sid){
     const nt = await sb.from('sessao_notas').upsert({ sessao_id: sid, notas: $('#sn',el).value, updated_at: new Date().toISOString() }); if (nt.error) throw nt.error;
     const rows = $$('.prog', el).map(d => ({ coachee_id: c.id, sessao_id: sid, area: d.dataset.area, nota: $('[data-k=nota]',d).value===''?null:Math.max(0,Math.min(10,Number($('[data-k=nota]',d).value))), registro: $('[data-k=registro]',d).value })).filter(r=>r.nota!=null || r.registro);
     if (rows.length) { const p = await sb.from('progresso_area').upsert(rows, { onConflict:'sessao_id,area' }); if (p.error) throw p.error; }
-    for (const d of $$('.plano', el)) { const upd={}; $$('[data-k]',d).forEach(i=>upd[i.dataset.k]=i.value||null); const r = await sb.from('areas_foco').update(upd).eq('id', d.dataset.id); if (r.error) throw r.error; }
+    for (const d of $$('.plano', el)) { const upd={ criterios: lerCrit(d) }; $$('[data-k]',d).forEach(i=>upd[i.dataset.k]=i.value||null); const r = await sb.from('areas_foco').update(upd).eq('id', d.dataset.id); if (r.error) throw r.error; }
   };
   renderRoteiro($('#roteiroBox',el), rot, s, c, {
     salvarAntes: async (hash) => { try { await salvar(); } catch(x){ erro(x); return; } location.hash = hash; },
     tarefa: () => $('#novaT',el).click(), foto: () => $('#foto',el).click(), agendar: () => formAgendar(c, null),
     plano: () => $('#planoBox',el)?.scrollIntoView({behavior:'smooth'}),
   });
+  $$('[data-crit]', el).forEach(cb => cb.onchange = () => { const box = cb.closest('.crit'); const n = $$('[data-crit]:checked', box).length; const chip = $('.chip', box); chip.textContent = n===5?'✓ meta bem formulada':n+' de 5'; chip.className = n===5?'chip ok':'chip'; });
   $$('.addAcao', el).forEach(b => b.onclick = async () => {
     const box = b.closest('.plano'); const titulo = $('.acTxt',box).value.trim(); if (!titulo) return toast('Escreva a ação.');
     try { await salvar(); } catch(x){ return erro(x); }
@@ -1122,7 +1141,7 @@ async function rotasCoachee(r){
 async function ceInicio(m, me){
   const [{ data: rodas }, { data: focos }, { data: sess }, { data: prog }, { data: tar }] = await Promise.all([
     sb.from('rodas').select('*').eq('coachee_id', me.id).order('created_at'),
-    sb.from('areas_foco').select('area,meta,indicador,prazo').eq('coachee_id', me.id).order('ordem'),
+    sb.from('areas_foco').select('area,meta,indicador,prazo,criterios').eq('coachee_id', me.id).order('ordem'),
     sb.from('sessoes').select('numero,data,resumo').eq('coachee_id', me.id).order('numero', { ascending:false }),
     sb.from('progresso_area').select('area,nota,sessoes(numero)').eq('coachee_id', me.id),
     sb.from('tarefas').select('status').eq('coachee_id', me.id),
@@ -1142,7 +1161,7 @@ async function ceInicio(m, me){
     <div class="card"><div class="small muted">Dúvida sobre uma ferramenta?</div><a href="#/aplicar" class="small">Veja o passo a passo em Como aplicar →</a><br><a href="#/abacuque" class="small">ou pergunte ao Abacuque →</a></div>
   </div>
   ${ult?`<div class="card"><div class="linha espaco"><h2 style="margin:0">Sua Roda VP</h2><button class="btn sec mini" id="entAreasCe">📖 O que significa cada área?</button></div><div class="roda-wrap"><div class="roda">${rodaSVG(ult.notas,{selecionadas:(focos||[]).map(f=>f.area), comparar: ini!==ult? ini.notas : null})}</div>
-    <div><h3>Suas 3 áreas de foco</h3>${(focos||[]).length? focos.map(f=>{ const h=(prog||[]).filter(p=>p.area===f.area && p.nota!=null).sort((a,b)=>(a.sessoes?.numero||0)-(b.sessoes?.numero||0)); return `<div class="card foco" style="border-left-color:${corDa(f.area)};padding:12px;margin-bottom:10px"><b>${AREAS[f.area]}</b><div class="small muted">Início: ${ini?.notas?.[f.area] ?? '–'}${h.length?` · Agora: <b style="color:var(--tinta)">${h.at(-1).nota}</b>`:''}</div>${f.meta?`<div class="small" style="margin-top:4px"><b>Meta:</b> ${esc(f.meta)}</div>`:''}${f.indicador?`<div class="small"><b>Como vou saber:</b> ${esc(f.indicador)}</div>`:''}${f.prazo?`<div class="small"><b>Prazo:</b> ${fmtData(f.prazo)}</div>`:''}</div>`; }).join('') : '<p class="small muted">Seu coach vai definir as áreas de foco com você.</p>'}
+    <div><h3>Suas 3 áreas de foco</h3>${(focos||[]).length? focos.map(f=>{ const h=(prog||[]).filter(p=>p.area===f.area && p.nota!=null).sort((a,b)=>(a.sessoes?.numero||0)-(b.sessoes?.numero||0)); return `<div class="card foco" style="border-left-color:${corDa(f.area)};padding:12px;margin-bottom:10px"><b>${AREAS[f.area]}</b><div class="small muted">Início: ${ini?.notas?.[f.area] ?? '–'}${h.length?` · Agora: <b style="color:var(--tinta)">${h.at(-1).nota}</b>`:''}</div>${f.meta?`<div class="small" style="margin-top:4px"><b>Meta:</b> ${esc(f.meta)}</div>`:''}${f.indicador?`<div class="small"><b>Como vou saber:</b> ${esc(f.indicador)}</div>`:''}${f.prazo?`<div class="small"><b>Prazo:</b> ${fmtData(f.prazo)}</div>`:''}${f.meta?critHTML(f,false):''}</div>`; }).join('') : '<p class="small muted">Seu coach vai definir as áreas de foco com você.</p>'}
     ${ini!==ult?'<p class="small muted">Linha tracejada = como você começou.</p>':''}</div></div></div>`:''}
   <div class="card" style="margin-top:16px"><h2>Suas sessões</h2>${(sess||[]).length? sess.map(s=>`<div style="padding:10px 0;border-bottom:1px solid var(--linha)"><b>Sessão ${s.numero}</b> <span class="small muted">· ${fmtData(s.data)}</span>${s.resumo?`<div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(s.resumo)}</div>`:''}</div>`).join('') : '<p class="small muted">Os resumos das sessões aparecem aqui depois de cada encontro.</p>'}</div>`;
   $('#icsCe', m)?.addEventListener('click', () => baixarICS(pa, 'Sessão de coaching', 'Sessão do meu processo de coaching. SVP: '+APP_URL()));
