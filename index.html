@@ -104,6 +104,8 @@ input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:#
 .logo-roda{width:34px;height:34px}
 .vazio{text-align:center;padding:30px 10px;color:var(--tinta3)}
 .oculto{display:none!important}
+@media print{ .topo,.abas,.noprint,.painel-fam,.toast{display:none!important} body,html{background:#fff} main{padding:0;max-width:none} .card{break-inside:avoid;border:1px solid #ddd;box-shadow:none} .layout-ficha{grid-template-columns:1fr!important} a{text-decoration:none} }
+.mapa h1{margin-bottom:2px}.mapa .area{border-left:6px solid;padding-left:14px;margin:16px 0}
 </style>
 </head>
 <body>
@@ -420,6 +422,7 @@ async function coachHoje(m){
   const agora = new Date(), hojeStr = (()=>{ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
   const em2 = (()=>{ const d=new Date(Date.now()+2*86400e3); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
   const fimHoje = new Date(); fimHoje.setHours(23,59,59,999);
+  const { data: mVenc } = await sb.from('marcos').select('id,titulo,area,data_prevista,coachee_id').eq('status','pendente').lte('data_prevista', hojeStr).order('data_prevista');
   const [{ data: cs }, { data: ag }, { data: tar }, { data: env }] = await Promise.all([
     sb.from('coachees').select('id,nome,whatsapp,email,status,user_id').neq('status','encerrado').order('nome'),
     sb.from('agenda').select('*').eq('status','agendada').gte('inicio', new Date(Date.now()-3*3600e3).toISOString()).lte('inicio', new Date(Date.now()+8*86400e3).toISOString()).order('inicio'),
@@ -454,6 +457,7 @@ async function coachHoje(m){
     <div class="card"><h3>📝 Anotações novas dos coachees (7 dias)</h3>${anot.length ? anot.slice(0,12).map(t=>{ const c=C[t.coachee_id];
       return item(`<b>${esc(c.nome)}</b> · ${esc(t.titulo)} ${t.status==='feita'?'<span class="chip ok">feita</span>':''}<br><span class="muted">${new Date(t.atualizado_coachee_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc((t.anotacao_coachee||'').slice(0,90))}${(t.anotacao_coachee||'').length>90?'…':''}</span>`, `<a class="btn sec mini" href="#/c/${c.id}/tarefas">Ver</a>`); }).join('') : '<p class="small muted">Nenhuma anotação nova nos últimos 7 dias.</p>'}</div>
     <div class="card"><h3>💬 Precisam de um empurrãozinho</h3>${inativos.length ? inativos.map(c=>item(`<b>${esc(c.nome)}</b><br><span class="muted">Sem registrar tarefas há mais de 7 dias</span>`, btnWA(c, 'wa-inativo:'+semana, `Olá, ${nome1(c)}! Como estão as tarefas desta semana? Quando puder, registre no SVP o que já fez. Isso faz muita diferença no seu progresso. Conte comigo! ${APP_URL()}`, 'Incentivar no WhatsApp'))).join('') : '<p class="small muted">Todos os coachees estão em dia. 👏</p>'}
+      ${(mVenc||[]).filter(x=>C[x.coachee_id]).length?`<h3 style="margin-top:16px">🏁 Marcos para avaliar</h3>${(mVenc||[]).filter(x=>C[x.coachee_id]).map(x=>item(`<b>${esc(C[x.coachee_id].nome)}</b> · ${esc(x.titulo)}<br><span class="muted">${AREAS[x.area]} · previsto para ${fmtData(x.data_prevista)}</span>`, `<a class="btn sec mini" href="#/c/${x.coachee_id}/metas">Avaliar</a>`)).join('')}`:''}
       ${semAgenda.length?`<h3 style="margin-top:16px">Sem próxima sessão marcada</h3>${semAgenda.map(c=>item(`<b>${esc(c.nome)}</b>`, `<button class="btn mini" data-ag="${c.id}">Agendar</button>`)).join('')}`:''}</div>
   </div>`;
   cardNotificacoes($('#cardPush', m), 'coach');
@@ -637,7 +641,7 @@ async function coachFicha(m, id, aba, sub){
   const { data: sess } = await sb.from('sessoes').select('id,numero,status').eq('coachee_id', id).order('numero');
   const aberta = (sess||[]).find(s=>s.status==='aberta');
   const fin = (sess||[]).filter(s=>s.status==='finalizada').length;
-  const ABAS = [['estado','Estado Atual · Roda VP'],['sessoes','Sessões'],['tarefas','Tarefas'],['cadastro','Cadastro e anamnese'],['fotos','Fotos'],['abacuque','Abacuque'],['encerramento','Encerramento']];
+  const ABAS = [['estado','Estado Atual · Roda VP'],['metas','Metas e marcos'],['sessoes','Sessões'],['tarefas','Tarefas'],['cadastro','Cadastro e anamnese'],['fotos','Fotos'],['abacuque','Abacuque'],['encerramento','Encerramento']];
   const ocultar = store.get('svp_ocultar_fam')==='1';
   m.innerHTML = `<div class="linha espaco"><div><a href="#/coachees" class="small muted">← Coachees</a><h1 style="margin-top:4px">${esc(c.nome)}</h1>
      <div class="linha small muted">Sessão ${fin} de ${c.total_sessoes} ${aberta?`<span class="chip aviso">Sessão ${aberta.numero} em andamento: o coachee não acessa até você finalizar</span>`:''} ${c.status==='encerrado'?'<span class="chip ok">Processo encerrado</span>':''}</div></div>
@@ -655,6 +659,8 @@ async function coachFicha(m, id, aba, sub){
   const cont = $('#conteudo');
   if (aba==='cadastro') return coachCadastro(cont, id);
   if (aba==='estado') return abaEstado(cont, c);
+  if (aba==='metas') return abaMetas(cont, c);
+  if (aba==='mapa') return mapaVP(cont, c);
   if (aba==='sessoes') return abaSessoes(cont, c, sess||[], sub);
   if (aba==='tarefas') return abaTarefas(cont, c);
   if (aba==='fotos') return abaFotos(cont, c);
@@ -744,6 +750,84 @@ async function abaEstado(el, c){
   $('#verRoda',el)?.addEventListener('change', e => { const r = rodas[Number(e.target.value)]; notas = r.notas; $('#roda',el).innerHTML = rodaSVG(r.notas, { selecionadas: sel, comparar: r!==inicial? inicial.notas : null }); resumoLado(r); });
 }
 
+
+const ST_MARCO = { pendente:{t:'Em andamento', i:'⏳', cor:'var(--tinta3)'}, cumprido:{t:'Cumprido', i:'✅', cor:'var(--ok)'}, parcial:{t:'Cumprido em parte', i:'🟡', cor:'var(--aviso)'}, nao_cumprido:{t:'Não cumprido', i:'❌', cor:'#b42318'} };
+const hojeISO = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const progMarcos = l => { if (!l.length) return 0; const s = l.reduce((a,m)=>a+(m.status==='cumprido'?1:m.status==='parcial'?0.5:0),0); return Math.round(s/l.length*100); };
+async function abaMetas(el, c){
+  const [{ data: focos }, { data: marcos }] = await Promise.all([
+    sb.from('areas_foco').select('*').eq('coachee_id', c.id).order('ordem'),
+    sb.from('marcos').select('*').eq('coachee_id', c.id).order('data_prevista', { nullsFirst:false }).order('ordem'),
+  ]);
+  const ms = marcos || []; const hoje = hojeISO();
+  const n = k => ms.filter(m=>m.status===k).length;
+  const cmp = c.compromisso_em;
+  el.innerHTML = `<div class="card" style="margin-bottom:14px"><div class="linha espaco"><h2 style="margin:0">Metas e marcos</h2><span class="linha"><a class="btn sec mini" href="#/c/${c.id}/mapa">🗺️ Meu Mapa VP (imprimir)</a></span></div>
+    <div class="${cmp?'info-box':'aviso-box'} small" style="margin-top:10px">${cmp?`✍️ <b>Termo de compromisso aceito</b> pelo coachee em ${new Date(cmp).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}. <a href="#" id="pedirAceite">Pedir novo aceite</a> (se o plano mudou).`:`✍️ <b>Termo de compromisso:</b> aguardando o coachee tocar em "Eu me comprometo" no painel dele. O botão aparece depois que a sessão com as metas for finalizada.`}</div>
+    <p class="small muted" style="margin:6px 0 12px">Divida cada meta em marcos com data (ex.: um por mês). Nas sessões de acompanhamento, marque se o coachee cumpriu.</p>
+    <div class="grid g3"><div><div class="small muted">Progresso geral</div><div style="font:600 28px Fraunces,serif">${progMarcos(ms)}%</div><div class="barra"><i style="width:${progMarcos(ms)}%"></i></div></div>
+    <div class="small" style="align-self:center">✅ ${n('cumprido')} cumpridos · 🟡 ${n('parcial')} em parte<br>❌ ${n('nao_cumprido')} não cumpridos · ⏳ ${n('pendente')} em andamento</div>
+    <div class="small" style="align-self:center">${ms.filter(m=>m.status==='pendente'&&m.data_prevista&&m.data_prevista<=hoje).length?`<span class="chip aviso">${ms.filter(m=>m.status==='pendente'&&m.data_prevista&&m.data_prevista<=hoje).length} marco(s) com data vencida para avaliar</span>`:'<span class="chip ok">Nada pendente de avaliação</span>'}</div></div></div>
+  ${(focos||[]).length ? (focos||[]).map(f => { const lm = ms.filter(m=>m.area===f.area); const crit = f.criterios||{}; const nc = CRITERIOS_META.filter(x=>crit[x.k]).length;
+    return `<div class="card" style="margin-bottom:14px;border-left:5px solid ${corDa(f.area)}" data-area="${f.area}">
+      <div class="linha espaco"><div><div class="small" style="font-weight:700;color:${corDa(f.area)}">${grupoDa(f.area)}</div><h3 style="font-size:18px;margin:2px 0">${AREAS[f.area]}</h3></div><div style="min-width:160px"><div class="small muted">${progMarcos(lm)}% · ${lm.filter(m=>m.status==='cumprido').length} de ${lm.length} marcos</div><div class="barra"><i style="width:${progMarcos(lm)}%"></i></div></div></div>
+      ${f.meta?`<p style="margin:8px 0 2px"><b>Meta:</b> ${esc(f.meta)}</p>`:'<p class="small muted">Meta ainda não definida (sessão 2 › Planejamento estratégico).</p>'}
+      ${f.crenca_nova?`<p class="small" style="margin:2px 0">💬 <b>Crença nova:</b> <i>${esc(f.crenca_nova)}</i></p>`:''}
+      ${f.compromisso!=null?`<p class="small" style="margin:2px 0">🔥 Compromisso: <b>${f.compromisso}/10</b>${f.compromisso<8?' <span class="chip aviso">explorar</span>':''}</p>`:''}
+      ${f.apoio?`<p class="small" style="margin:2px 0">🤝 Rede de apoio: ${esc(f.apoio)}</p>`:''}
+      <div class="small muted">${f.indicador?`Como saber: ${esc(f.indicador)} · `:''}${f.prazo?`Prazo: ${fmtData(f.prazo)} · `:''}<span class="${nc===5?'chip ok':'chip'}">${nc===5?'✓ meta bem formulada':nc+' de 5 perguntas'}</span></div>
+      <div style="margin-top:10px">${lm.length ? lm.map(m => { const venc = m.status==='pendente' && m.data_prevista && m.data_prevista<=hoje; return `<div class="grid marco" data-id="${m.id}" style="grid-template-columns:110px 1.3fr 170px 1fr 1fr auto;gap:8px;align-items:center;padding:8px 0;border-top:1px dashed var(--linha)${venc?';background:#fff8e6':''}">
+          <input type="date" data-mk="data_prevista" value="${esc(m.data_prevista)}" title="Data prevista">
+          <input data-mk="titulo" value="${esc(m.titulo)}">
+          <select data-mk="status">${Object.entries(ST_MARCO).map(([k,v])=>`<option value="${k}" ${m.status===k?'selected':''}>${v.i} ${v.t}</option>`).join('')}</select>
+          <input data-mk="comentario" value="${esc(m.comentario)}" placeholder="Comentário (opcional)">
+          <input data-mk="recompensa" value="${esc(m.recompensa)}" placeholder="🎁 Recompensa ao cumprir">
+          <button class="btn perigo mini" data-delm="${m.id}">✕</button></div>`; }).join('') : '<p class="small muted">Nenhum marco ainda.</p>'}
+      <div class="grid" style="grid-template-columns:1fr 150px auto;gap:8px;margin-top:10px"><input class="mkT" placeholder="Novo marco (ex.: quitar o cartão de crédito)"><input class="mkD" type="date"><button class="btn sec mini mkAdd">+ Marco</button></div></div>
+    </div>`; }).join('') : '<div class="card vazio">Defina primeiro as 3 áreas prioritárias na aba Estado Atual.</div>'}`;
+  $('#pedirAceite', el)?.addEventListener('click', async e => { e.preventDefault(); if(!confirm('Pedir que o coachee confirme o compromisso de novo?')) return; await sb.from('coachees').update({ compromisso_em: null }).eq('id', c.id); render(); });
+  $$('.mkAdd', el).forEach(b => b.onclick = async () => { const box = b.closest('[data-area]'); const titulo = $('.mkT',box).value.trim(); if (!titulo) return toast('Escreva o marco.');
+    const { error } = await sb.from('marcos').insert({ coachee_id:c.id, area: box.dataset.area, titulo, data_prevista: $('.mkD',box).value||null, ordem: Date.now()%100000 }); if (error) return erro(error); toast('Marco criado.'); render(); });
+  $$('.marco [data-mk]', el).forEach(i => i.onchange = async () => { const id = i.closest('.marco').dataset.id; const upd = { [i.dataset.mk]: i.value || null };
+    if (i.dataset.mk==='status') upd.avaliado_em = i.value==='pendente' ? null : hojeISO();
+    const { error } = await sb.from('marcos').update(upd).eq('id', id); if (error) return erro(error); toast('Salvo.'); if (i.dataset.mk==='status') render(); });
+  $$('[data-delm]', el).forEach(b => b.onclick = async () => { if (!confirm('Excluir este marco?')) return; await sb.from('marcos').delete().eq('id', b.dataset.delm); render(); });
+}
+function jornadaMetasHTML(focos, ms){
+  if (!ms.length) return '';
+  return `<div class="card" style="margin-top:16px"><div class="linha espaco"><h2 style="margin:0">Minha jornada de metas</h2><span class="small muted">${progMarcos(ms)}% concluído</span></div><div class="barra" style="margin:8px 0 12px"><i style="width:${progMarcos(ms)}%"></i></div>
+    ${focos.map(f => { const lm = ms.filter(m=>m.area===f.area); if (!lm.length) return ''; return `<div style="margin-bottom:12px"><div class="small" style="font-weight:700;color:${corDa(f.area)}">${AREAS[f.area]}${f.meta?` <span class="muted" style="font-weight:400">· ${esc(f.meta)}</span>`:''}</div>
+      ${lm.map(m=>`<div class="linha small" style="padding:4px 0"><span>${ST_MARCO[m.status].i}</span><span style="flex:1">${esc(m.titulo)}${m.recompensa?` <span class="chip" title="Recompensa">🎁 ${esc(m.recompensa)}</span>`:''}${m.comentario?` <span class="muted">· ${esc(m.comentario)}</span>`:''}</span><span class="muted">${m.data_prevista?fmtData(m.data_prevista):''}</span></div>`).join('')}</div>`; }).join('')}
+    <p class="small muted" style="margin:0">✅ cumprido · 🟡 em parte · ❌ não cumprido · ⏳ em andamento</p></div>`;
+}
+
+
+async function mapaVP(el, c){
+  const [{ data: rodas }, { data: focos }, { data: marcos }, { data: tars }] = await Promise.all([
+    sb.from('rodas').select('*').eq('coachee_id', c.id).order('created_at'),
+    sb.from('areas_foco').select('*').eq('coachee_id', c.id).order('ordem'),
+    sb.from('marcos').select('*').eq('coachee_id', c.id).order('data_prevista', { nullsFirst:false }),
+    sb.from('tarefas').select('titulo,area,prazo,status').eq('coachee_id', c.id).not('area','is',null).order('prazo', { nullsFirst:false }),
+  ]);
+  const ult = rodas?.at(-1), ini = rodas?.find(r=>r.momento==='inicial') || rodas?.[0];
+  el.innerHTML = `<div class="mapa">
+    <div class="linha espaco noprint" style="margin-bottom:12px"><span class="small muted">Para guardar em PDF, clique em Imprimir e escolha "Salvar como PDF".</span><button class="btn" id="imprimir">🖨️ Imprimir / Salvar PDF</button></div>
+    <div class="card"><div class="linha espaco"><div><div class="small muted">SVP · Sistema Vida para o Propósito</div><h1>Meu Mapa VP</h1><div style="font-size:18px">${esc(c.nome)}</div></div><img src="icon.svg" style="width:64px" alt=""></div>
+      ${c.compromisso_em?`<p class="small" style="margin:8px 0 0">✍️ Compromisso assumido em ${new Date(c.compromisso_em).toLocaleDateString('pt-BR')}.</p>`:''}
+      <div class="${ult?'roda-wrap':''}" style="margin-top:12px">${ult?`<div class="roda">${rodaSVG(ult.notas,{selecionadas:(focos||[]).map(f=>f.area), comparar: ini!==ult? ini.notas : null})}</div>`:''}
+      <div>${(focos||[]).map(f => { const lm=(marcos||[]).filter(m=>m.area===f.area), acs=(tars||[]).filter(x=>x.area===f.area); const nc=CRITERIOS_META.filter(x=>(f.criterios||{})[x.k]).length;
+        return `<div class="area" style="border-color:${corDa(f.area)}"><div class="small" style="font-weight:700;color:${corDa(f.area)}">${grupoDa(f.area)}</div><h3 style="font-size:18px;margin:2px 0 4px">${AREAS[f.area]}</h3>
+          ${f.meta?`<div><b>Meta:</b> ${esc(f.meta)}</div>`:''}
+          <div class="small">${f.indicador?`<b>Como vou saber:</b> ${esc(f.indicador)} · `:''}${f.prazo?`<b>Prazo:</b> ${fmtData(f.prazo)} · `:''}${nc===5?'✓ meta bem formulada':''}</div>
+          ${f.crenca_nova?`<div class="small" style="margin-top:4px">💬 <i>"${esc(f.crenca_nova)}"</i></div>`:''}
+          ${f.apoio?`<div class="small">🤝 Apoio: ${esc(f.apoio)}</div>`:''}
+          ${f.compromisso!=null?`<div class="small">🔥 Compromisso: ${f.compromisso}/10</div>`:''}
+          ${lm.length?`<div class="small" style="margin-top:6px"><b>Marcos</b>${lm.map(m=>`<div>${ST_MARCO[m.status].i} ${esc(m.titulo)}${m.data_prevista?` · ${fmtData(m.data_prevista)}`:''}${m.recompensa?` · 🎁 ${esc(m.recompensa)}`:''}</div>`).join('')}</div>`:''}
+          ${acs.length?`<div class="small" style="margin-top:6px"><b>Ações</b>${acs.map(a=>`<div>${a.status==='feita'?'☑':'☐'} ${esc(a.titulo)}${a.prazo?` · ${fmtData(a.prazo)}`:''}</div>`).join('')}</div>`:''}
+        </div>`; }).join('') || '<p class="muted">As metas aparecem aqui depois da sessão 2.</p>'}</div></div></div></div>`;
+  $('#imprimir', el).onclick = () => window.print();
+}
+
 /* ---------- Sessões ---------- */
 async function abaSessoes(el, c, sess, sid){
   if (sid) return editorSessao(el, c, sid);
@@ -821,7 +905,7 @@ async function roteiroPara(numero, total){
   if (numero >= 3 && m.acompanhamento) return m.acompanhamento;
   return null;
 }
-const ACOES_ROT = { cadastro:'📋 Abrir cadastro', roda:'🎯 Abrir Roda VP', focos:'🎯 Áreas prioritárias', vertarefas:'📝 Ver anotações do coachee', tarefas:'➕ Criar tarefa', foto:'📷 Tirar foto', agendar:'📅 Agendar próxima', planejamento:'🧭 Ir ao planejamento', encerramento:'🏁 Abrir encerramento', biblioteca:'📚 Abrir Biblioteca' };
+const ACOES_ROT = { cadastro:'📋 Abrir cadastro', roda:'🎯 Abrir Roda VP', focos:'🎯 Áreas prioritárias', vertarefas:'📝 Ver anotações do coachee', tarefas:'➕ Criar tarefa', foto:'📷 Tirar foto', agendar:'📅 Agendar próxima', planejamento:'🧭 Ir ao planejamento', encerramento:'🏁 Abrir encerramento', biblioteca:'📚 Abrir Biblioteca', metas:'🏁 Metas e marcos' };
 function renderRoteiro(box, rot, s, c, fx){
   if (!rot) { box.innerHTML = `<div class="card small muted" style="margin-bottom:14px">Sem roteiro para esta sessão. Você pode criar um em Biblioteca › Roteiros.</div>`; return; }
   const chk = s.roteiro_check || {}; const et = rot.etapas || [];
@@ -845,9 +929,13 @@ function renderRoteiro(box, rot, s, c, fx){
     if (a==='vertarefas') return fx.salvarAntes(`#/c/${c.id}/tarefas`);
     if (a==='encerramento') return fx.salvarAntes(`#/c/${c.id}/encerramento`);
     if (a==='biblioteca') return fx.salvarAntes(`#/biblioteca/ferramenta`);
+    if (a==='metas') return fx.salvarAntes(`#/c/${c.id}/metas`);
     if (a==='tarefas') return fx.tarefa(); if (a==='foto') return fx.foto(); if (a==='agendar') return fx.agendar(); if (a==='planejamento') return fx.plano(); });
 }
-function planoHTML(focos, tars){
+function planoHTML(focos, tars, ex={}){
+  const fam = (ex.fam||[]).map(f=>f.nome).filter(Boolean);
+  const indicados = new Set((ex.usados||[]));
+  const sugestoes = a => (ex.bib||[]).filter(b=>(b.areas||[]).includes(a) && !indicados.has(b.id)).sort((x,y)=>(x.areas[0]===a?-1:0)-(y.areas[0]===a?-1:0)).slice(0,5);
   if (!focos.length) return `<div class="card" id="planoBox" style="margin-top:14px"><h3>🧭 Planejamento estratégico</h3><p class="small muted">Defina primeiro as 3 áreas prioritárias na aba Estado Atual.</p></div>`;
   return `<div class="card" id="planoBox" style="margin-top:14px"><h3>🧭 Planejamento estratégico</h3><p class="small muted">Do estado atual ao estado desejado, para cada área prioritária. O coachee vê a meta, o prazo e as ações depois que a sessão for finalizada.</p>
     <div class="grid g3">${focos.map(f=>{ const acs = tars.filter(t=>t.area===f.area); return `<div class="plano card" style="padding:12px;border-left:5px solid ${corDa(f.area)}" data-id="${f.id}" data-area="${f.area}">
@@ -858,11 +946,18 @@ function planoHTML(focos, tars){
       <label>Prazo</label><input type="date" data-k="prazo" value="${esc(f.prazo)}">
       ${critHTML(f, true)}
       <label>O que ajuda (recursos, forças)</label><textarea data-k="recursos" style="min-height:60px">${esc(f.recursos)}</textarea>
-      <label>O que atrapalha (obstáculos, crenças)</label><textarea data-k="obstaculos" style="min-height:60px">${esc(f.obstaculos)}</textarea>
+      <label>O que atrapalha (obstáculos)</label><textarea data-k="obstaculos" style="min-height:60px">${esc(f.obstaculos)}</textarea>
+      <label>Crença que limita</label><input data-k="crenca_limitante" value="${esc(f.crenca_limitante)}" placeholder="Ex.: eu nunca consigo guardar dinheiro">
+      <label>Crença nova (fortalecedora)</label><input data-k="crenca_nova" value="${esc(f.crenca_nova)}" placeholder="Ex.: eu sou capaz de administrar bem o que ganho">
+      <label>Rede de apoio (quem pode ajudar)</label><textarea data-k="apoio" style="min-height:50px" placeholder="Pessoas que vão apoiar ou cobrar">${esc(f.apoio)}</textarea>
+      ${fam.length?`<div class="linha small" style="margin-top:4px">${fam.map(n=>`<button type="button" class="btn sec mini addApoio" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>`:''}
+      <label>Compromisso de 0 a 10: <b class="cmpV">${f.compromisso ?? '–'}</b></label><input type="range" min="0" max="10" data-k="compromisso" value="${f.compromisso ?? 0}" class="cmp">
+      <div class="small cmpAviso" style="color:var(--aviso);${(f.compromisso ?? 10) < 8 ? '' : 'display:none'}">Abaixo de 8: pergunte o que falta para chegar a 8 ou 9.</div>
       <label>Primeiras ações (viram tarefas)</label>
       ${acs.map(a=>`<div class="small" style="padding:3px 0">✓ ${esc(a.titulo)}${a.prazo?` · ${fmtData(a.prazo)}`:''}</div>`).join('')}
       <div class="grid" style="grid-template-columns:1fr 130px;gap:6px;margin-top:4px"><input class="acTxt" placeholder="Ex.: caminhar 30 min 3x por semana"><input class="acData" type="date"></div>
       <button class="btn sec mini addAcao" style="margin-top:6px">+ Adicionar ação</button>
+      ${sugestoes(f.area).length?`<label>Sugestões da Biblioteca para esta área</label>${sugestoes(f.area).map(b=>`<div class="linha espaco small" style="padding:3px 0"><span>${b.tipo==='livro'?'📘':b.tipo==='filme'?'🎬':'🧰'} ${esc(b.titulo)}</span><button type="button" class="btn sec mini indicar" data-item="${b.id}" data-tipo="${b.tipo}" data-tit="${esc(b.titulo)}">Indicar</button></div>`).join('')}`:''}
     </div>`; }).join('')}</div></div>`;
 }
 
@@ -878,6 +973,8 @@ async function editorSessao(el, c, sid){
   const fin = s.status==='finalizada';
   const rot = await roteiroPara(s.numero, c.total_sessoes);
   const mostrarPlano = s.numero===2 || (rot?.etapas||[]).some(e=>(e.acoes||[]).includes('planejamento'));
+  let extras = {};
+  if (mostrarPlano) { const [{ data: fam }, { data: bib }, { data: usados }] = await Promise.all([ sb.from('familiares').select('nome,tipo').eq('coachee_id', c.id), sb.from('biblioteca').select('id,titulo,tipo,areas').eq('ativo', true).in('tipo',['livro','filme']), sb.from('tarefas').select('item_id').eq('coachee_id', c.id).not('item_id','is',null) ]); extras = { fam, bib, usados: (usados||[]).map(u=>u.item_id) }; }
   let fotoUrl = null; if (s.foto_path) { const { data } = await sb.storage.from('fotos').createSignedUrl(s.foto_path, 3600); fotoUrl = data?.signedUrl; }
   const pg = a => (prog||[]).find(p=>p.area===a) || {};
   el.innerHTML = `<a class="small muted" href="#/c/${c.id}/sessoes">← Sessões</a>
@@ -893,7 +990,7 @@ async function editorSessao(el, c, sid){
   </div>
   <div class="card" style="margin-top:14px"><h3>Progresso nas áreas prioritárias</h3>
     ${(focos||[]).length? `<div class="grid g3">${focos.map(f=>`<div data-area="${f.area}" class="prog"><div class="small" style="font-weight:700;color:${corDa(f.area)}">${AREAS[f.area]}</div><label>Nota hoje (0–10)</label><input type="number" min="0" max="10" data-k="nota" value="${esc(pg(f.area).nota)}"><label>O que avançou / o que foi trabalhado</label><textarea data-k="registro">${esc(pg(f.area).registro)}</textarea></div>`).join('')}</div>` : `<p class="small muted">Defina as 3 áreas prioritárias na aba Estado Atual.</p>`}</div>
-  ${mostrarPlano ? planoHTML(focos||[], tars||[]) : ''}
+  ${mostrarPlano ? planoHTML(focos||[], tars||[], extras) : ''}
   <div class="card" style="margin-top:14px"><div class="linha espaco"><h3 style="margin:0">Tarefas desta sessão</h3><button class="btn sec mini" id="novaT">+ Tarefa / indicação</button></div>
     <div id="tars" style="margin-top:8px">${(tars||[]).length? tars.map(t=>`<div class="linha espaco small" style="padding:7px 0;border-bottom:1px dashed var(--linha)"><span><b>${esc(t.titulo)}</b>${t.biblioteca?` <span class="chip">${t.biblioteca.tipo}</span>`:''}${t.prazo?` · até ${fmtData(t.prazo)}`:''}</span><button class="btn perigo mini" data-del="${t.id}">Remover</button></div>`).join('') : '<div class="small muted">Nenhuma tarefa ainda.</div>'}</div></div>
   <div class="linha" style="margin-top:18px"><button class="btn sec" id="salvarS">Salvar rascunho</button>${fin?'<button class="btn sec" id="reabrir">Reabrir para correção</button>':'<button class="btn verde" id="finalizar">Finalizar e salvar sessão ✓</button>'}<button class="btn sec" id="pedirAba">Pedir ajuda ao Abacuque</button></div>`;
@@ -903,7 +1000,7 @@ async function editorSessao(el, c, sid){
     const nt = await sb.from('sessao_notas').upsert({ sessao_id: sid, notas: $('#sn',el).value, updated_at: new Date().toISOString() }); if (nt.error) throw nt.error;
     const rows = $$('.prog', el).map(d => ({ coachee_id: c.id, sessao_id: sid, area: d.dataset.area, nota: $('[data-k=nota]',d).value===''?null:Math.max(0,Math.min(10,Number($('[data-k=nota]',d).value))), registro: $('[data-k=registro]',d).value })).filter(r=>r.nota!=null || r.registro);
     if (rows.length) { const p = await sb.from('progresso_area').upsert(rows, { onConflict:'sessao_id,area' }); if (p.error) throw p.error; }
-    for (const d of $$('.plano', el)) { const upd={ criterios: lerCrit(d) }; $$('[data-k]',d).forEach(i=>upd[i.dataset.k]=i.value||null); const r = await sb.from('areas_foco').update(upd).eq('id', d.dataset.id); if (r.error) throw r.error; }
+    for (const d of $$('.plano', el)) { const upd={ criterios: lerCrit(d) }; $$('[data-k]',d).forEach(i=>upd[i.dataset.k]=i.value||null); if (d.dataset.cmpTocado) upd.compromisso = Number($('.cmp',d).value); else delete upd.compromisso; const r = await sb.from('areas_foco').update(upd).eq('id', d.dataset.id); if (r.error) throw r.error; }
   };
   renderRoteiro($('#roteiroBox',el), rot, s, c, {
     salvarAntes: async (hash) => { try { await salvar(); } catch(x){ erro(x); return; } location.hash = hash; },
@@ -911,6 +1008,11 @@ async function editorSessao(el, c, sid){
     plano: () => $('#planoBox',el)?.scrollIntoView({behavior:'smooth'}),
   });
   $$('[data-crit]', el).forEach(cb => cb.onchange = () => { const box = cb.closest('.crit'); const n = $$('[data-crit]:checked', box).length; const chip = $('.chip', box); chip.textContent = n===5?'✓ meta bem formulada':n+' de 5'; chip.className = n===5?'chip ok':'chip'; });
+  $$('.addApoio', el).forEach(b => b.onclick = () => { const ta = $('[data-k=apoio]', b.closest('.plano')); ta.value = ta.value ? ta.value + ', ' + b.dataset.n : b.dataset.n; });
+  $$('.cmp', el).forEach(r => r.oninput = () => { const box = r.closest('.plano'); box.dataset.cmpTocado = '1'; $('.cmpV',box).textContent = r.value; $('.cmpAviso',box).style.display = Number(r.value) < 8 ? '' : 'none'; });
+  $$('.indicar', el).forEach(b => b.onclick = async () => { const box = b.closest('.plano'); try { await salvar(); } catch(x){ return erro(x); }
+    const { error } = await sb.from('tarefas').insert({ coachee_id:c.id, sessao_id:sid, item_id:b.dataset.item, area: box.dataset.area, titulo: (b.dataset.tipo==='livro'?'Ler: ':'Assistir: ') + b.dataset.tit, instrucoes: 'Indicado no planejamento estratégico ('+AREAS[box.dataset.area]+'). Veja o passo a passo em "Como aplicar".' });
+    if (error) return erro(error); toast('Indicado como tarefa.'); render(); });
   $$('.addAcao', el).forEach(b => b.onclick = async () => {
     const box = b.closest('.plano'); const titulo = $('.acTxt',box).value.trim(); if (!titulo) return toast('Escreva a ação.');
     try { await salvar(); } catch(x){ return erro(x); }
@@ -990,6 +1092,7 @@ async function abaFotos(el, c){
 
 /* ---------- Encerramento ---------- */
 async function abaEncerramento(el, c){
+  const { data: mEnc } = await sb.from('marcos').select('status').eq('coachee_id', c.id);
   const [{ data: rodas }, { data: tar }, { data: sess }] = await Promise.all([
     sb.from('rodas').select('*').eq('coachee_id', c.id).order('created_at'),
     sb.from('tarefas').select('status, biblioteca(tipo)').eq('coachee_id', c.id),
@@ -1001,6 +1104,7 @@ async function abaEncerramento(el, c){
     <div class="grid g3" style="margin:12px 0">
       <div class="card" style="padding:12px"><div class="small muted">Sessões finalizadas</div><div style="font:600 28px Fraunces,serif">${(sess||[]).filter(s=>s.status==='finalizada').length} / ${c.total_sessoes}</div></div>
       <div class="card" style="padding:12px"><div class="small muted">Tarefas concluídas</div><div style="font:600 28px Fraunces,serif">${feitas.length} / ${(tar||[]).length}</div></div>
+      <div class="card" style="padding:12px"><div class="small muted">Marcos das metas cumpridos</div><div style="font:600 28px Fraunces,serif">${(mEnc||[]).filter(m=>m.status==='cumprido').length} / ${(mEnc||[]).length}</div></div>
       <div class="card" style="padding:12px"><div class="small muted">Livros · Filmes concluídos</div><div style="font:600 28px Fraunces,serif">${feitas.filter(t=>t.biblioteca?.tipo==='livro').length} · ${feitas.filter(t=>t.biblioteca?.tipo==='filme').length}</div></div>
     </div>
     ${ini && fim && ini!==fim ? `<h3>Roda VP: início × agora</h3><div class="roda-wrap"><div class="roda">${rodaSVG(fim.notas,{comparar:ini.notas})}</div><div><p class="small muted">Área colorida = última avaliação (${MOMENTOS[fim.momento]}). Linha tracejada = avaliação inicial.</p>${ORDEM.map(a=>{const d=(fim.notas[a]||0)-(ini.notas[a]||0);return `<div class="linha espaco small"><span>${AREAS[a]}</span><b>${ini.notas[a]??'–'} → ${fim.notas[a]??'–'} <span style="color:${d>0?'var(--ok)':d<0?'#b42318':'var(--tinta3)'}">${d>0?'+':''}${d}</span></b></div>`}).join('')}</div></div>` : '<div class="aviso-box">Faça uma nova avaliação da Roda VP (momento "Final") na aba Estado Atual para ver a comparação.</div>'}
@@ -1138,7 +1242,7 @@ async function chatAbacuque(el, c, coach){
 async function rotasCoachee(r){
   const { data: me } = await sb.from('coachees').select('*').eq('user_id', S.user.id).maybeSingle();
   if (!me) { app.innerHTML = `<div class="centro card">Não encontramos o seu processo. Fale com o seu coach.<br><br><button class="btn sec" id="s">Sair</button></div>`; $('#s').onclick=()=>sb.auth.signOut(); return; }
-  const nav = [['inicio','Meu progresso'],['tarefas','Minhas tarefas'],['aplicar','Como aplicar'],['abacuque','Abacuque']];
+  const nav = [['inicio','Meu progresso'],['tarefas','Minhas tarefas'],['mapa','Meu Mapa VP'],['aplicar','Como aplicar'],['abacuque','Abacuque']];
   if (me.status==='encerrado') nav.push(['jornada','Minha jornada']);
   app.innerHTML = topo(nav) + `<main id="m"><div class="muted">Carregando…</div></main>`; ligarSair();
   const m = $('#m');
@@ -1149,6 +1253,7 @@ async function rotasCoachee(r){
     if (p==='tarefas') return await ceTarefas(m, me);
     if (p==='aplicar') return await ceAplicar(m, me, r[1]);
     if (p==='abacuque') return await chatAbacuque(m, me, false);
+    if (p==='mapa') return await mapaVP(m, me);
     if (p==='jornada' && me.status==='encerrado') return await ceJornada(m, me);
     return await ceInicio(m, me);
   } catch(e){ erro(e); }
@@ -1157,7 +1262,7 @@ async function rotasCoachee(r){
 async function ceInicio(m, me){
   const [{ data: rodas }, { data: focos }, { data: sess }, { data: prog }, { data: tar }] = await Promise.all([
     sb.from('rodas').select('*').eq('coachee_id', me.id).order('created_at'),
-    sb.from('areas_foco').select('area,meta,indicador,prazo,criterios').eq('coachee_id', me.id).order('ordem'),
+    sb.from('areas_foco').select('*').eq('coachee_id', me.id).order('ordem'),
     sb.from('sessoes').select('numero,data,resumo').eq('coachee_id', me.id).order('numero', { ascending:false }),
     sb.from('progresso_area').select('area,nota,sessoes(numero)').eq('coachee_id', me.id),
     sb.from('tarefas').select('status').eq('coachee_id', me.id),
@@ -1165,11 +1270,14 @@ async function ceInicio(m, me){
   const fin = sess?.length || 0, pct = Math.min(100, Math.round(fin/me.total_sessoes*100));
   const ult = rodas?.at(-1), ini = rodas?.find(r=>r.momento==='inicial') || rodas?.[0];
   const pend = (tar||[]).filter(t=>t.status!=='feita').length;
+  const { data: marcosCe } = await sb.from('marcos').select('*').eq('coachee_id', me.id).order('data_prevista', { nullsFirst:false });
   const { data: prox } = await sb.from('agenda').select('*').eq('coachee_id', me.id).eq('status','agendada').gte('inicio', new Date(Date.now()-3600e3).toISOString()).order('inicio').limit(1);
   const pa = prox?.[0];
   m.innerHTML = `<h1>Olá, ${esc(me.nome.split(' ')[0])}!</h1>
   ${pa?`<div class="card" style="margin-bottom:16px;border-left:5px solid var(--ok)"><div class="linha espaco"><div><div class="small muted">Sua próxima sessão</div><div style="font:600 20px Fraunces,serif">${esc(fmtDH(pa.inicio).data)} às ${fmtDH(pa.inicio).hora}</div><div class="small">${esc(ondeAg(pa))} · ${diaRel(pa.inicio)}</div></div>
     <div class="linha"><a class="btn sec mini" target="_blank" rel="noopener" href="${gcalLink(pa,'Sessão de coaching','Sessão do meu processo de coaching. SVP: '+APP_URL())}">Adicionar à minha agenda</a><button class="btn sec mini" id="icsCe">Baixar .ics</button></div></div></div>`:''}
+  ${(focos||[]).some(f=>f.meta) && !me.compromisso_em ? `<div class="card" style="margin-bottom:16px;border-left:5px solid var(--laranja)"><h2>✍️ Meu compromisso</h2><p>Eu, <b>${esc(me.nome)}</b>, me comprometo com as metas que defini no meu processo:</p><ul>${(focos||[]).filter(f=>f.meta).map(f=>`<li><b>${AREAS[f.area]}:</b> ${esc(f.meta)}${f.prazo?` (até ${fmtData(f.prazo)})`:''}</li>`).join('')}</ul><p class="small muted">Vou realizar as ações combinadas, registrar meu progresso no SVP e falar com meu coach quando tiver dificuldade.</p><button class="btn verde" id="aceitarCmp">Eu me comprometo</button></div>` : ''}
+  ${(focos||[]).some(f=>f.crenca_nova) ? `<div class="card" style="margin-bottom:16px;background:#fbfaf6"><div class="small muted">Minhas frases para hoje</div>${(focos||[]).filter(f=>f.crenca_nova).map(f=>`<div style="font:600 17px Fraunces,serif;margin:6px 0">"${esc(f.crenca_nova)}"</div>`).join('')}</div>` : ''}
   <div class="card" id="cardPushCe" style="margin-bottom:16px"></div>
   <div class="grid g3" style="margin-bottom:16px">
     <div class="card"><div class="small muted">Seu processo</div><div style="font:600 28px Fraunces,serif">Sessão ${fin} de ${me.total_sessoes}</div><div class="barra" style="margin-top:8px"><i style="width:${pct}%"></i></div></div>
@@ -1179,9 +1287,11 @@ async function ceInicio(m, me){
   ${ult?`<div class="card"><div class="linha espaco"><h2 style="margin:0">Sua Roda VP</h2><button class="btn sec mini" id="entAreasCe">📖 O que significa cada área?</button></div><div class="roda-wrap"><div class="roda">${rodaSVG(ult.notas,{selecionadas:(focos||[]).map(f=>f.area), comparar: ini!==ult? ini.notas : null})}</div>
     <div><h3>Suas 3 áreas de foco</h3>${(focos||[]).length? focos.map(f=>{ const h=(prog||[]).filter(p=>p.area===f.area && p.nota!=null).sort((a,b)=>(a.sessoes?.numero||0)-(b.sessoes?.numero||0)); return `<div class="card foco" style="border-left-color:${corDa(f.area)};padding:12px;margin-bottom:10px"><b>${AREAS[f.area]}</b><div class="small muted">Início: ${ini?.notas?.[f.area] ?? '–'}${h.length?` · Agora: <b style="color:var(--tinta)">${h.at(-1).nota}</b>`:''}</div>${f.meta?`<div class="small" style="margin-top:4px"><b>Meta:</b> ${esc(f.meta)}</div>`:''}${f.indicador?`<div class="small"><b>Como vou saber:</b> ${esc(f.indicador)}</div>`:''}${f.prazo?`<div class="small"><b>Prazo:</b> ${fmtData(f.prazo)}</div>`:''}${f.meta?critHTML(f,false):''}</div>`; }).join('') : '<p class="small muted">Seu coach vai definir as áreas de foco com você.</p>'}
     ${ini!==ult?'<p class="small muted">Linha tracejada = como você começou.</p>':''}</div></div></div>`:''}
+  ${jornadaMetasHTML(focos||[], marcosCe||[])}
   <div class="card" style="margin-top:16px"><h2>Suas sessões</h2>${(sess||[]).length? sess.map(s=>`<div style="padding:10px 0;border-bottom:1px solid var(--linha)"><b>Sessão ${s.numero}</b> <span class="small muted">· ${fmtData(s.data)}</span>${s.resumo?`<div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(s.resumo)}</div>`:''}</div>`).join('') : '<p class="small muted">Os resumos das sessões aparecem aqui depois de cada encontro.</p>'}</div>`;
   $('#icsCe', m)?.addEventListener('click', () => baixarICS(pa, 'Sessão de coaching', 'Sessão do meu processo de coaching. SVP: '+APP_URL()));
   cardNotificacoes($('#cardPushCe', m), 'coachee');
+  $('#aceitarCmp', m)?.addEventListener('click', async () => { const { error } = await sb.rpc('aceitar_compromisso'); if (error) return erro(error); toast('Compromisso registrado. Conte com seu coach!'); render(); });
   $('#entAreasCe', m)?.addEventListener('click', () => modalAreas());
 }
 
