@@ -132,6 +132,36 @@ const AREAS = {
 const ORDEM = GRUPOS.flatMap(g => g.areas);
 const corDa = a => GRUPOS.find(g => g.areas.includes(a))?.cor || '#999';
 const grupoDa = a => GRUPOS.find(g => g.areas.includes(a))?.nome || '';
+const AREA_INFO = {
+  saude: { o:'Como está o seu corpo e a sua energia: alimentação, sono, atividade física, peso, exames em dia e disposição para o dia a dia.', p:'Como você sente o seu corpo e a sua disposição no dia a dia?',
+    ex:['Nota alta: dorme bem, se alimenta com equilíbrio, faz atividade física e faz check-up todo ano.','Nota média: tem energia na maior parte dos dias, mas pula refeições, dorme pouco e só vai ao médico quando dói.','Nota baixa: vive cansado, está sedentário, sente dores ou tem um problema de saúde que não está cuidando.'] },
+  intelectual: { o:'O quanto você aprende e se desenvolve: leitura, estudos, cursos, curiosidade, novas habilidades e cuidado com a mente.', p:'O que você aprendeu de novo nos últimos meses?',
+    ex:['Nota alta: lê com frequência, faz cursos e busca aprender coisas novas para a vida e o trabalho.','Nota média: aprende quando o trabalho exige, mas não tem o hábito de estudar por conta própria.','Nota baixa: não lê nem estuda há muito tempo e sente que "parou no tempo".'] },
+  emocional: { o:'Como você lida com os sentimentos: ansiedade, raiva, medo, tristeza e estresse. É a capacidade de manter a calma, se recuperar das dificuldades e ter paz por dentro.', p:'Quando algo dá errado, como você costuma reagir?',
+    ex:['Nota alta: fica chateado com problemas, mas se acalma, conversa e segue em frente.','Nota média: na maior parte do tempo está bem, mas explode ou se fecha quando está sob pressão.','Nota baixa: vive ansioso, irritado ou triste, com dificuldade para dormir e sem conseguir controlar as emoções.'] },
+  carreira: { o:'O seu trabalho ou negócio: satisfação com o que faz, crescimento, reconhecimento e se ele combina com os seus talentos e o seu propósito.', p:'Se o dinheiro não fosse o problema, você continuaria fazendo o que faz hoje?',
+    ex:['Nota alta: gosta do que faz, cresce, é reconhecido e vê sentido no trabalho.','Nota média: o trabalho paga as contas, mas não empolga e não há perspectiva de crescer.','Nota baixa: está desempregado, odeia o trabalho ou se sente totalmente perdido sobre a carreira.'] },
+  financeiro: { o:'A sua relação com o dinheiro: renda, controle de gastos, dívidas, reserva de emergência, investimentos e planejamento para o futuro.', p:'Se a sua renda parasse hoje, por quanto tempo você conseguiria se manter?',
+    ex:['Nota alta: sabe para onde vai o dinheiro, não tem dívidas caras, tem reserva e investe.','Nota média: paga as contas em dia, mas não sobra nada e não tem reserva.','Nota baixa: tem dívidas atrasadas, usa o cheque especial ou o cartão para fechar o mês e não sabe quanto gasta.'] },
+  social_contrib: { o:'O quanto você contribui para as pessoas e para o mundo além de você mesmo: ajudar, servir, fazer trabalho voluntário, usar os seus dons a favor do próximo e deixar um legado.', p:'Quem a sua vida tem ajudado, além da sua família?',
+    ex:['Nota alta: serve na igreja ou na comunidade, ajuda pessoas com regularidade e sente que deixa um legado.','Nota média: ajuda quando alguém pede, mas não tem uma forma constante de contribuir.','Nota baixa: a rotina é só sobreviver, e não sobra tempo nem energia para ajudar ninguém.'] },
+  amor: { o:'O seu relacionamento amoroso: casamento ou namoro, companheirismo, diálogo, carinho e intimidade. Para quem está solteiro, é como se sente em relação à vida afetiva.', p:'Como está a conexão com a pessoa que você ama?',
+    ex:['Nota alta: o casal conversa, tem tempo a dois, se respeita e resolve os conflitos com diálogo.','Nota média: o relacionamento é estável, mas caiu na rotina e falta tempo e carinho.','Nota baixa: há brigas frequentes, distância, mágoas ou um pensamento sério de separação. Para quem está solteiro, muita solidão e frustração.'] },
+  familia: { o:'A sua relação com a família: pais, filhos, irmãos e parentes. Convivência, presença, diálogo e harmonia dentro de casa.', p:'Como é o clima dentro da sua casa?',
+    ex:['Nota alta: a família convive bem, conversa, se apoia e tem momentos juntos.','Nota média: é uma família unida, mas com pouco tempo de qualidade ou alguns atritos.','Nota baixa: há conflitos sérios, afastamento de pais ou filhos, mágoas antigas não resolvidas.'] },
+  vida_social: { o:'As suas amizades e relações sociais: ter amigos de verdade, convívio, rede de apoio e conexões no trabalho, na igreja e na comunidade.', p:'Se você precisasse de ajuda hoje, para quantos amigos poderia ligar?',
+    ex:['Nota alta: tem amigos próximos, encontra-os com frequência e conta com eles.','Nota média: tem conhecidos, mas poucos amigos de verdade e quase não encontra ninguém.','Nota baixa: sente-se sozinho, isolado e sem rede de apoio.'] },
+  diversao: { o:'Lazer e prazer: tempo para descansar, se divertir, ter hobbies, viajar, rir e fazer o que gosta, sem culpa.', p:'Quando foi a última vez que você fez algo só porque gosta?',
+    ex:['Nota alta: tem hobbies, reserva tempo para lazer toda semana e tira férias de verdade.','Nota média: diverte-se de vez em quando, mas o lazer é quase só celular e televisão.','Nota baixa: não lembra a última vez que se divertiu e sente culpa quando descansa.'] },
+  felicidade: { o:'A sua satisfação geral com a vida: alegria, gratidão, a sensação de que a vida vale a pena e de que está no caminho certo.', p:'De modo geral, você acorda feliz por estar vivendo a vida que vive?',
+    ex:['Nota alta: sente gratidão, alegria e paz com a vida que tem, mesmo com desafios.','Nota média: tem momentos bons, mas sente que falta algo.','Nota baixa: sente vazio, tristeza frequente ou que a vida não tem graça.'] },
+  espiritualidade: { o:'A sua conexão com Deus, com a fé e com o sentido da vida: vida de oração, valores, propósito e paz espiritual.', p:'Como está a sua conexão com Deus e com o seu propósito?',
+    ex:['Nota alta: tem vida de oração constante, vive os seus valores e sente paz e direção.','Nota média: acredita e frequenta, mas a fé está morna e sem prática no dia a dia.','Nota baixa: sente-se distante de Deus, sem fé ou sem sentido para a vida.'] },
+};
+function htmlArea(a, comGrupo=true){ const i=AREA_INFO[a]; return `<div style="border-left:5px solid ${corDa(a)};padding:4px 0 4px 12px;margin-bottom:16px">${comGrupo?`<div class="small" style="font-weight:700;color:${corDa(a)}">${grupoDa(a)}</div>`:''}<h3 style="font-size:17px;margin:2px 0 6px">${AREAS[a]}</h3><p style="margin:0 0 6px">${esc(i.o)}</p><p class="small" style="margin:0 0 6px"><b>Pergunta para refletir:</b> <i>${esc(i.p)}</i></p><ul class="small" style="margin:0;padding-left:18px">${i.ex.map(e=>`<li>${esc(e)}</li>`).join('')}</ul></div>`; }
+function modalArea(a){ modal(`${htmlArea(a)}<div class="linha"><button class="btn sec" id="todas">Ver as 12 áreas</button><button class="btn" data-fechar>Fechar</button></div>`, (el, f) => { $('#todas',el).onclick = () => { f(); modalAreas(); }; }); }
+function modalAreas(){ modal(`<div class="linha espaco"><h2 style="margin:0">As 12 áreas da Roda VP</h2><button class="btn sec mini" data-fechar>Fechar</button></div><p class="small muted">Dê a nota de 1 a 10 pensando em como cada área está <b>hoje</b>, e não como gostaria que estivesse. Os exemplos ajudam a calibrar a nota.</p>${GRUPOS.map(g=>`<h3 style="color:${g.cor};margin-top:18px">${g.nome}</h3>${g.areas.map(a=>htmlArea(a,false)).join('')}`).join('')}<div class="linha"><button class="btn" data-fechar>Fechar</button></div>`); }
+
 const MOMENTOS = { inicial:'Inicial', intermediaria:'Intermediária', final:'Final', extra:'Extra' };
 
 function rodaSVG(notas = {}, opt = {}) {
@@ -647,7 +677,7 @@ async function abaEstado(el, c){
   <div class="card">
     <div class="linha espaco"><h2 style="margin:0">Roda VP</h2>
       <div class="linha">${rodas.length?`<select id="verRoda" style="width:auto">${rodas.map((r,i)=>`<option value="${i}" ${i===rodas.length-1?'selected':''}>${MOMENTOS[r.momento]} · ${fmtData(r.created_at.slice(0,10))}</option>`).join('')}</select>`:''}
-      <button class="btn sec mini" id="novaRoda">${rodas.length?'+ Nova avaliação':'Avaliar'}</button></div></div>
+      <button class="btn sec mini" id="entAreas">📖 Entenda as 12 áreas</button><button class="btn sec mini" id="novaRoda">${rodas.length?'+ Nova avaliação':'Avaliar'}</button></div></div>
     <p class="small muted">${rodas.length?'Clique numa fatia da roda (ou na lista) para marcar as 3 áreas prioritárias.':'Primeira tarefa do processo: dê uma nota de 1 a 10 para cada área.'}</p>
     <div class="roda-wrap"><div class="roda" id="roda"></div><div id="ladoRoda"></div></div>
   </div>
@@ -657,8 +687,9 @@ async function abaEstado(el, c){
   const desenhar = (n = notas) => { $('#roda',el).innerHTML = rodaSVG(n, { selecionadas: sel, clicavel:true, comparar: (inicial && ult && inicial!==ult && n===notas) ? inicial.notas : null }); };
   const formNotas = (base, momento='inicial') => {
     $('#ladoRoda',el).innerHTML = `<h3>Notas (1 a 10)</h3><label>Momento</label><select id="mom">${Object.entries(MOMENTOS).map(([k,v])=>`<option value="${k}" ${k===momento?'selected':''}>${v}</option>`).join('')}</select>
-      ${GRUPOS.map(g=>`<div style="margin-top:12px"><div class="small" style="font-weight:700;color:${g.cor}">${g.nome}</div>${g.areas.map(a=>`<div class="nota-linha"><span>${AREAS[a]}</span><input type="range" min="0" max="10" step="1" data-a="${a}" value="${base[a]||0}"><b id="v-${a}">${base[a]||'–'}</b></div>`).join('')}</div>`).join('')}
+      ${GRUPOS.map(g=>`<div style="margin-top:12px"><div class="small" style="font-weight:700;color:${g.cor}">${g.nome}</div>${g.areas.map(a=>`<div class="nota-linha"><span>${AREAS[a]} <a href="#" class="infoA" data-a="${a}" title="O que significa?" style="text-decoration:none;color:var(--tinta3)">ⓘ</a></span><input type="range" min="0" max="10" step="1" data-a="${a}" value="${base[a]||0}"><b id="v-${a}">${base[a]||'–'}</b></div>`).join('')}</div>`).join('')}
       <br><div class="linha"><button class="btn verde" id="salvarRoda">Salvar Roda VP</button>${ult?'<button class="btn sec" id="cancRoda">Cancelar</button>':''}</div>`;
+    $$('.infoA', el).forEach(x => x.onclick = (e) => { e.preventDefault(); modalArea(x.dataset.a); });
     const tmp = { ...base };
     $$('input[type=range]', el).forEach(i => i.oninput = () => { tmp[i.dataset.a] = Number(i.value); $('#v-'+i.dataset.a,el).textContent = i.value||'–'; $('#roda',el).innerHTML = rodaSVG(tmp, { selecionadas: sel }); });
     $('#salvarRoda',el).onclick = async () => {
@@ -676,8 +707,8 @@ async function abaEstado(el, c){
   };
   const listaSel = () => {
     $('#contSel',el).textContent = `${sel.length} de 3 selecionadas`;
-    $('#selAreas',el).innerHTML = ORDEM.map(a=>`<div class="area-sel ${sel.includes(a)?'on':''}" data-a="${a}"><span class="pill-grupo" style="background:${corDa(a)}"></span>${AREAS[a]}${notas[a]?` <span class="muted">· ${notas[a]}</span>`:''}</div>`).join('');
-    $$('.area-sel', el).forEach(d => d.onclick = () => alternar(d.dataset.a));
+    $('#selAreas',el).innerHTML = ORDEM.map(a=>`<div class="area-sel ${sel.includes(a)?'on':''}" data-a="${a}"><span class="pill-grupo" style="background:${corDa(a)}"></span>${AREAS[a]}${notas[a]?` <span class="muted">· ${notas[a]}</span>`:''}<a href="#" class="infoA2" data-a="${a}" title="O que significa?" style="margin-left:auto;text-decoration:none;color:var(--tinta3)">ⓘ</a></div>`).join('');
+    $$('.area-sel', el).forEach(d => d.onclick = (e) => { if (e.target.classList.contains('infoA2')) { e.preventDefault(); return modalArea(e.target.dataset.a); } alternar(d.dataset.a); });
   };
   const alternar = async a => {
     if (sel.includes(a)) {
@@ -707,6 +738,7 @@ async function abaEstado(el, c){
   desenhar(); listaSel(); renderFocos();
   if (editando) formNotas({}); else resumoLado();
   $('#roda',el).addEventListener('click', e => { const a = e.target.dataset?.area; if (a && ult) alternar(a); });
+  $('#entAreas',el).onclick = () => modalAreas();
   $('#novaRoda',el).onclick = () => formNotas(ult? { ...ult.notas } : {}, ult? (rodas.some(r=>r.momento==='intermediaria')?'final':'intermediaria') : 'inicial');
   $('#verRoda',el)?.addEventListener('change', e => { const r = rodas[Number(e.target.value)]; notas = r.notas; $('#roda',el).innerHTML = rodaSVG(r.notas, { selecionadas: sel, comparar: r!==inicial? inicial.notas : null }); resumoLado(r); });
 }
@@ -1109,12 +1141,13 @@ async function ceInicio(m, me){
     <div class="card"><div class="small muted">Tarefas em aberto</div><div style="font:600 28px Fraunces,serif">${pend}</div><a href="#/tarefas" class="small">Ver minhas tarefas →</a></div>
     <div class="card"><div class="small muted">Dúvida sobre uma ferramenta?</div><a href="#/aplicar" class="small">Veja o passo a passo em Como aplicar →</a><br><a href="#/abacuque" class="small">ou pergunte ao Abacuque →</a></div>
   </div>
-  ${ult?`<div class="card"><h2>Sua Roda VP</h2><div class="roda-wrap"><div class="roda">${rodaSVG(ult.notas,{selecionadas:(focos||[]).map(f=>f.area), comparar: ini!==ult? ini.notas : null})}</div>
+  ${ult?`<div class="card"><div class="linha espaco"><h2 style="margin:0">Sua Roda VP</h2><button class="btn sec mini" id="entAreasCe">📖 O que significa cada área?</button></div><div class="roda-wrap"><div class="roda">${rodaSVG(ult.notas,{selecionadas:(focos||[]).map(f=>f.area), comparar: ini!==ult? ini.notas : null})}</div>
     <div><h3>Suas 3 áreas de foco</h3>${(focos||[]).length? focos.map(f=>{ const h=(prog||[]).filter(p=>p.area===f.area && p.nota!=null).sort((a,b)=>(a.sessoes?.numero||0)-(b.sessoes?.numero||0)); return `<div class="card foco" style="border-left-color:${corDa(f.area)};padding:12px;margin-bottom:10px"><b>${AREAS[f.area]}</b><div class="small muted">Início: ${ini?.notas?.[f.area] ?? '–'}${h.length?` · Agora: <b style="color:var(--tinta)">${h.at(-1).nota}</b>`:''}</div>${f.meta?`<div class="small" style="margin-top:4px"><b>Meta:</b> ${esc(f.meta)}</div>`:''}${f.indicador?`<div class="small"><b>Como vou saber:</b> ${esc(f.indicador)}</div>`:''}${f.prazo?`<div class="small"><b>Prazo:</b> ${fmtData(f.prazo)}</div>`:''}</div>`; }).join('') : '<p class="small muted">Seu coach vai definir as áreas de foco com você.</p>'}
     ${ini!==ult?'<p class="small muted">Linha tracejada = como você começou.</p>':''}</div></div></div>`:''}
   <div class="card" style="margin-top:16px"><h2>Suas sessões</h2>${(sess||[]).length? sess.map(s=>`<div style="padding:10px 0;border-bottom:1px solid var(--linha)"><b>Sessão ${s.numero}</b> <span class="small muted">· ${fmtData(s.data)}</span>${s.resumo?`<div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(s.resumo)}</div>`:''}</div>`).join('') : '<p class="small muted">Os resumos das sessões aparecem aqui depois de cada encontro.</p>'}</div>`;
   $('#icsCe', m)?.addEventListener('click', () => baixarICS(pa, 'Sessão de coaching', 'Sessão do meu processo de coaching. SVP: '+APP_URL()));
   cardNotificacoes($('#cardPushCe', m), 'coachee');
+  $('#entAreasCe', m)?.addEventListener('click', () => modalAreas());
 }
 
 async function ceTarefas(m, me){
