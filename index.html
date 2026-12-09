@@ -415,7 +415,7 @@ async function telaNovaSenha(){
 }
 
 /* ================= COACH ================= */
-const NAV_COACH = [['hoje','Hoje'],['coachees','Coachees'],['biblioteca/ferramenta','Biblioteca'],['abacuque','Abacuque']];
+const NAV_COACH = [['hoje','Hoje'],['coachees','Coachees'],['biblioteca/ferramenta','Biblioteca'],['devocional','Devocional'],['abacuque','Habacuque']];
 
 async function rotasCoach(r){
   if (r[0]==='nova-senha' || r[0]==='senha') return telaNovaSenha();
@@ -428,7 +428,8 @@ async function rotasCoach(r){
     if (r[0]==='novo') return await coachCadastro(m, null);
     if (r[0]==='c') return await coachFicha(m, r[1], r[2] || 'estado', r[3]);
     if (r[0]==='biblioteca') return await coachBiblioteca(m, r[1] || 'ferramenta');
-    if (r[0]==='abacuque') return await chatAbacuque(m, null, true);
+    if (r[0]==='devocional') return await coachDevocional(m, r[1]);
+    if (r[0]==='abacuque') return await chatHabacuque(m, null, true);
     m.innerHTML = '<div class="vazio">Página não encontrada.</div>';
   } catch(e){ erro(e); }
 }
@@ -677,7 +678,7 @@ async function coachFicha(m, id, aba, sub){
   const { data: sess } = await sb.from('sessoes').select('id,numero,status').eq('coachee_id', id).order('numero');
   const aberta = (sess||[]).find(s=>s.status==='aberta');
   const fin = (sess||[]).filter(s=>s.status==='finalizada').length;
-  const ABAS = [['estado','Estado Atual · Roda VP'],['metas','Metas e marcos'],['sessoes','Sessões'],['tarefas','Tarefas'],['cadastro','Cadastro e anamnese'],['fotos','Fotos'],['abacuque','Abacuque'],['encerramento','Encerramento']];
+  const ABAS = [['estado','Estado Atual · Roda VP'],['metas','Metas e marcos'],['sessoes','Sessões'],['tarefas','Tarefas'],['cadastro','Cadastro e anamnese'],['fotos','Fotos'],['abacuque','Habacuque'],['encerramento','Encerramento']];
   const ocultar = store.get('svp_ocultar_fam')==='1';
   m.innerHTML = `<div class="linha espaco"><div><a href="#/coachees" class="small muted">← Coachees</a><h1 style="margin-top:4px">${esc(c.nome)}</h1>
      <div class="linha small muted">Sessão ${fin} de ${c.total_sessoes} ${aberta?`<span class="chip aviso">Sessão ${aberta.numero} em andamento: o coachee não acessa até você finalizar</span>`:''} ${c.status==='encerrado'?'<span class="chip ok">Processo encerrado</span>':''}</div></div>
@@ -701,7 +702,7 @@ async function coachFicha(m, id, aba, sub){
   if (aba==='sessoes') return abaSessoes(cont, c, sess||[], sub);
   if (aba==='tarefas') return abaTarefas(cont, c);
   if (aba==='fotos') return abaFotos(cont, c);
-  if (aba==='abacuque') return chatAbacuque(cont, c, true);
+  if (aba==='abacuque') return chatHabacuque(cont, c, true);
   if (aba==='encerramento') return abaEncerramento(cont, c);
 }
 
@@ -1139,7 +1140,7 @@ async function editorSessao(el, c, sid){
   ${mostrarPlano ? planoHTML(focos||[], tars||[], extras) : ''}
   <div class="card" style="margin-top:14px"><div class="linha espaco"><h3 style="margin:0">Tarefas desta sessão</h3><button class="btn sec mini" id="novaT">+ Tarefa / indicação</button></div>
     <div id="tars" style="margin-top:8px">${(tars||[]).length? tars.map(t=>`<div class="linha espaco small" style="padding:7px 0;border-bottom:1px dashed var(--linha)"><span><b>${esc(t.titulo)}</b>${t.biblioteca?` <span class="chip">${t.biblioteca.tipo}</span>`:''}${t.prazo?` · até ${fmtData(t.prazo)}`:''}</span><button class="btn perigo mini" data-del="${t.id}">Remover</button></div>`).join('') : '<div class="small muted">Nenhuma tarefa ainda.</div>'}</div></div>
-  <div class="linha" style="margin-top:18px"><button class="btn sec" id="salvarS">Salvar rascunho</button>${fin?'<button class="btn sec" id="reabrir">Reabrir para correção</button>':'<button class="btn verde" id="finalizar">Finalizar e salvar sessão ✓</button>'}<button class="btn sec" id="pedirAba">Pedir ajuda ao Abacuque</button></div>`;
+  <div class="linha" style="margin-top:18px"><button class="btn sec" id="salvarS">Salvar rascunho</button>${fin?'<button class="btn sec" id="reabrir">Reabrir para correção</button>':'<button class="btn verde" id="finalizar">Finalizar e salvar sessão ✓</button>'}<button class="btn sec" id="pedirAba">Pedir ajuda ao Habacuque</button></div>`;
 
   const salvar = async () => {
     const up = await sb.from('sessoes').update({ data: $('#sd',el).value, resumo: $('#sr',el).value }).eq('id', sid); if (up.error) throw up.error;
@@ -1261,6 +1262,109 @@ async function abaEncerramento(el, c){
   $('#reab',el)?.addEventListener('click', async () => { await sb.from('coachees').update({ status:'em_andamento', encerrado_em:null }).eq('id', c.id); render(); });
 }
 
+
+/* ---------- Devocional VP (mensagens do dia) ---------- */
+const diaDevocional = (d = new Date()) => Math.min(d.getDate(), 30);
+function ytId(u){ if(!u) return null; const m = String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : null; }
+function videoHTML(u){ const id = ytId(u); if (id) return `<div style="position:relative;padding-top:56.25%;border-radius:12px;overflow:hidden;margin-top:10px"><iframe src="https://www.youtube-nocookie.com/embed/${id}" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`; return u ? `<a class="btn sec" style="margin-top:10px" target="_blank" rel="noopener" href="${esc(u)}">▶ Assistir o vídeo</a>` : ''; }
+async function urlAudio(path){ if (!path) return null; const { data } = await sb.storage.from('mensagens').createSignedUrl(path, 3600); return data?.signedUrl || null; }
+const iconesMsg = x => [x.texto?'📝':'', x.audio_path?'🎧':'', x.video_url?'🎬':''].join('');
+
+async function coachDevocional(m, area){
+  const { data: ms } = await sb.from('mensagens').select('id,area,dia,titulo,texto,audio_path,video_url').order('dia');
+  const lista = ms || [];
+  if (!area) {
+    const { data: lidas } = await sb.from('mensagens_lidas').select('user_id,lida_em').gte('lida_em', new Date(Date.now()-7*86400e3).toISOString().slice(0,10));
+    m.innerHTML = `<h1>Devocional VP</h1><p class="muted" style="margin-top:-4px">Mensagens diárias para cada área da vida. O coachee recebe, todo dia, a mensagem do dia (1 a 30) das <b>3 áreas que ele está trabalhando</b>. Se as áreas mudarem, as mensagens mudam junto.</p>
+    <div class="info-box small" style="margin-bottom:14px">Hoje é o <b>dia ${diaDevocional()}</b> do devocional (no dia 31, repete o 30). Nos últimos 7 dias, os coachees abriram mensagens <b>${(lidas||[]).length}</b> vez(es).</div>
+    ${GRUPOS.map(g=>`<h3 style="color:${g.cor};margin-top:18px">${g.nome}</h3><div class="grid g3">${g.areas.map(a=>{ const n = lista.filter(x=>x.area===a).length; return `<a class="card coachee-card" href="#/devocional/${a}" style="text-decoration:none;border-left:5px solid ${g.cor}"><div class="linha espaco"><b>${AREAS[a]}</b><span class="chip ${n===30?'ok':''}">${n} de 30</span></div><div class="barra" style="margin-top:8px"><i style="width:${Math.round(n/30*100)}%;background:${g.cor}"></i></div></a>`; }).join('')}</div>`).join('')}`;
+    return;
+  }
+  const da = lista.filter(x=>x.area===area);
+  m.innerHTML = `<a href="#/devocional" class="small muted">← Devocional</a><div class="linha espaco" style="margin:4px 0 6px"><h1 style="margin:0">${AREAS[area]}</h1><span class="chip">${da.length} de 30 dias</span></div>
+    <p class="small muted">${esc(AREA_INFO[area]?.o||'')}</p><p class="small">📝 texto · 🎧 áudio · 🎬 vídeo. Clique em um dia para escrever, gravar ou colar o link.</p>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">${Array.from({length:30},(_,k)=>k+1).map(d=>{ const x = da.find(y=>y.dia===d); return `<div class="card coachee-card" data-dia="${d}" style="padding:12px;${x?`border-left:4px solid ${corDa(area)}`:'opacity:.75'}"><div class="linha espaco"><b>Dia ${d}</b><span>${x?iconesMsg(x):'＋'}</span></div><div class="small muted" style="margin-top:4px;min-height:18px">${x?esc(x.titulo||(x.texto||'').slice(0,40)):'vazio'}</div></div>`; }).join('')}</div>`;
+  $$('[data-dia]', m).forEach(c => c.onclick = () => editarMensagem(area, Number(c.dataset.dia), da.find(y=>y.dia===Number(c.dataset.dia))));
+}
+
+function editarMensagem(area, dia, x){
+  x = x || {};
+  let novoAudio = null, gravador = null, pedacos = [], removerAudio = false;
+  modal(`<div class="small" style="font-weight:700;color:${corDa(area)}">${AREAS[area]}</div><h2 style="margin-top:2px">Dia ${dia}</h2>
+    <label>Título</label><input id="mT" value="${esc(x.titulo)}" placeholder="Ex.: Um passo de cada vez">
+    <label>Referência (opcional)</label><input id="mR" value="${esc(x.referencia)}" placeholder="Ex.: versículo, autor ou livro">
+    <label>📝 Mensagem em texto</label><textarea id="mX" style="min-height:160px" placeholder="A reflexão do dia...">${esc(x.texto)}</textarea>
+    <label>🎧 Áudio</label><div id="audBox" class="linha"></div>
+    <label>🎬 Vídeo (link do YouTube, Instagram ou Google Drive)</label><input id="mV" value="${esc(x.video_url)}" placeholder="https://youtu.be/...">
+    <p class="small muted">Dica: no YouTube, publique como "Não listado"; só quem tem o link consegue ver.</p>
+    <br><div class="linha"><button class="btn verde" id="mOk">Salvar dia ${dia}</button><button class="btn sec" data-fechar>Cancelar</button>${x.id?'<button class="btn perigo" id="mDel" style="margin-left:auto">Apagar</button>':''}</div>`, async (el, fechar) => {
+    const box = $('#audBox', el);
+    const pintarAudio = async () => {
+      const url = novoAudio ? URL.createObjectURL(novoAudio) : (!removerAudio && x.audio_path ? await urlAudio(x.audio_path) : null);
+      box.innerHTML = `${url?`<audio controls src="${url}" style="max-width:100%"></audio><button class="btn sec mini" id="aRem">Remover</button>`:''}
+        <button class="btn sec mini" id="aGrav">${gravador?'⏹ Parar gravação':'🎙️ Gravar áudio'}</button>
+        <label class="btn sec mini" style="margin:0">📁 Enviar arquivo<input type="file" accept="audio/*" id="aArq" class="oculto"></label>
+        ${gravador?'<span class="small" style="color:#b42318">● gravando…</span>':''}`;
+      $('#aRem',box)?.addEventListener('click', () => { novoAudio = null; removerAudio = true; pintarAudio(); });
+      $('#aArq',box).onchange = e => { const f = e.target.files[0]; if (f) { if (f.size > 15*1024*1024) return toast('Arquivo grande demais (máx. 15 MB).'); novoAudio = f; removerAudio = false; pintarAudio(); } };
+      $('#aGrav',box).onclick = async () => {
+        if (gravador) { gravador.stop(); return; }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          const tipo = ['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || '';
+          gravador = new MediaRecorder(stream, tipo ? { mimeType: tipo } : undefined); pedacos = [];
+          gravador.ondataavailable = ev => pedacos.push(ev.data);
+          gravador.onstop = () => { stream.getTracks().forEach(t=>t.stop()); novoAudio = new Blob(pedacos, { type: gravador.mimeType || 'audio/webm' }); gravador = null; removerAudio = false; pintarAudio(); };
+          gravador.start(); pintarAudio();
+        } catch(e){ toast('Não consegui acessar o microfone. Libere a permissão do navegador.'); }
+      };
+    };
+    pintarAudio();
+    $('#mOk',el).onclick = async () => {
+      if (gravador) return toast('Pare a gravação antes de salvar.');
+      $('#mOk',el).disabled = true;
+      try {
+        let audio_path = removerAudio ? null : (x.audio_path || null);
+        if (novoAudio) {
+          const ext = (novoAudio.type.includes('mp4')||novoAudio.type.includes('m4a')) ? 'm4a' : novoAudio.type.includes('mpeg') ? 'mp3' : novoAudio.type.includes('ogg') ? 'ogg' : novoAudio.type.includes('wav') ? 'wav' : 'webm';
+          const path = `${S.user.id}/${area}/dia-${String(dia).padStart(2,'0')}-${Date.now()}.${ext}`;
+          const { error } = await sb.storage.from('mensagens').upload(path, novoAudio, { contentType: novoAudio.type || 'audio/webm', upsert: true }); if (error) throw error;
+          audio_path = path;
+        }
+        if (x.audio_path && x.audio_path !== audio_path) await sb.storage.from('mensagens').remove([x.audio_path]);
+        const d = { coach_id: S.user.id, area, dia, titulo: $('#mT',el).value || null, referencia: $('#mR',el).value || null, texto: $('#mX',el).value || null, video_url: $('#mV',el).value.trim() || null, audio_path, updated_at: new Date().toISOString() };
+        if (!d.texto && !d.audio_path && !d.video_url) { $('#mOk',el).disabled = false; return toast('Coloque um texto, um áudio ou um vídeo.'); }
+        const { error } = await sb.from('mensagens').upsert(d, { onConflict: 'coach_id,area,dia' }); if (error) throw error;
+        fechar(); toast(`Dia ${dia} salvo.`); render();
+      } catch(e){ $('#mOk',el).disabled = false; erro(e); }
+    };
+    $('#mDel',el)?.addEventListener('click', async () => { if (!confirm(`Apagar a mensagem do dia ${dia}?`)) return; if (x.audio_path) await sb.storage.from('mensagens').remove([x.audio_path]); await sb.from('mensagens').delete().eq('id', x.id); fechar(); render(); });
+  });
+}
+
+async function ceMensagem(m, me, diaParam){
+  const hoje = diaDevocional(); const dia = Math.min(Math.max(Number(diaParam)||hoje,1), 30);
+  const [{ data: focos }, { data: ms }] = await Promise.all([
+    sb.from('areas_foco').select('area').eq('coachee_id', me.id).order('ordem'),
+    sb.from('mensagens').select('*').eq('dia', dia),
+  ]);
+  const areas = (focos||[]).map(f=>f.area);
+  const doDia = areas.map(a => (ms||[]).find(x=>x.area===a)).filter(Boolean);
+  const { data: lidas } = await sb.from('mensagens_lidas').select('lida_em').order('lida_em', { ascending:false }).limit(400);
+  const dias = [...new Set((lidas||[]).map(l=>l.lida_em))]; let seq = 0; { let d = new Date(); for (;;) { const s = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; if (dias.includes(s)) { seq++; d.setDate(d.getDate()-1); } else break; } }
+  const cards = await Promise.all(doDia.map(async x => { const au = await urlAudio(x.audio_path); return `<div class="card" style="margin-bottom:14px;border-left:5px solid ${corDa(x.area)}">
+      <div class="small" style="font-weight:700;color:${corDa(x.area)}">${AREAS[x.area]}</div>
+      ${x.titulo?`<h2 style="margin:4px 0 6px">${esc(x.titulo)}</h2>`:''}${x.referencia?`<div class="small muted" style="margin-bottom:8px">${esc(x.referencia)}</div>`:''}
+      ${x.texto?`<div class="passo" style="font-size:16px">${esc(x.texto)}</div>`:''}
+      ${au?`<audio controls src="${au}" style="width:100%;margin-top:10px"></audio>`:''}
+      ${videoHTML(x.video_url)}</div>`; }));
+  m.innerHTML = `<div class="linha espaco"><h1 style="margin:0">🌅 Mensagem do dia</h1>${seq?`<span class="chip ok">🔥 ${seq} dia(s) seguido(s)</span>`:''}</div>
+    <div class="linha espaco" style="margin:10px 0 16px"><a class="btn sec mini ${dia<=1?'oculto':''}" href="#/mensagem/${dia-1}">← Dia ${dia-1}</a><b>Dia ${dia}${dia===hoje?' · hoje':''}</b><a class="btn sec mini ${dia>=hoje?'oculto':''}" href="#/mensagem/${dia+1}">Dia ${dia+1} →</a></div>
+    ${!areas.length ? '<div class="card vazio">As mensagens aparecem quando o seu coach definir as suas 3 áreas de foco.</div>' : cards.length ? cards.join('') : `<div class="card vazio">Ainda não há mensagem para o dia ${dia} nas suas áreas. Volte amanhã!</div>`}
+    <p class="small muted">As mensagens acompanham as áreas que você está trabalhando: ${areas.map(a=>AREAS[a]).join(', ') || '—'}.</p>`;
+  if (doDia.length) await sb.from('mensagens_lidas').upsert(doDia.map(x=>({ mensagem_id: x.id, user_id: S.user.id })), { onConflict:'user_id,mensagem_id,lida_em', ignoreDuplicates:true });
+}
+
 /* ---------- Biblioteca ---------- */
 const TIPOS = { ferramenta:'Ferramentas', livro:'Livros', filme:'Filmes' };
 function linksOnde(i){
@@ -1365,24 +1469,24 @@ function formItem(tipo, i){
   });
 }
 
-/* ---------- Abacuque (chat) ---------- */
-async function chatAbacuque(el, c, coach){
+/* ---------- Habacuque (chat) ---------- */
+async function chatHabacuque(el, c, coach){
   const meuId = S.user.id;
   let q = sb.from('abacuque_msgs').select('role,conteudo,created_at').eq('user_id', meuId).order('created_at').limit(80);
   q = c ? q.eq('coachee_id', c.id) : q.is('coachee_id', null);
   const { data: msgs } = await q;
   const intro = coach
-    ? (c ? `Olá! Sou o Abacuque. Já conheço a anamnese, a Roda VP, as sessões e as tarefas de ${c.nome.split(' ')[0]}, além da sua biblioteca. Me conte o que aconteceu na sessão de hoje que eu sugiro o próximo passo, com ferramentas, livros e filmes.` : 'Olá! Sou o Abacuque, seu mentor de condução. Para falar de um coachee específico, abra a ficha dele e use a aba Abacuque. Aqui podemos conversar sobre condução em geral.')
-    : 'Oi! Eu sou o Abacuque. Posso te explicar como aplicar as ferramentas que o seu coach passou e onde encontrar cada coisa aqui no app. Pode perguntar sem receio!';
-  el.innerHTML = `${c||!coach?'':'<h1>Abacuque</h1>'}<div class="card chat"><div class="msgs" id="msgs"></div>
+    ? (c ? `Olá! Sou o Habacuque. Já conheço a anamnese, a Roda VP, as sessões e as tarefas de ${c.nome.split(' ')[0]}, além da sua biblioteca. Me conte o que aconteceu na sessão de hoje que eu sugiro o próximo passo, com ferramentas, livros e filmes.` : 'Olá! Sou o Habacuque, seu mentor de condução. Para falar de um coachee específico, abra a ficha dele e use a aba Habacuque. Aqui podemos conversar sobre condução em geral.')
+    : 'Oi! Eu sou o Habacuque. Posso te explicar como aplicar as ferramentas que o seu coach passou e onde encontrar cada coisa aqui no app. Pode perguntar sem receio!';
+  el.innerHTML = `${c||!coach?'':'<h1>Habacuque</h1>'}<div class="card chat"><div class="msgs" id="msgs"></div>
     <form id="cf"><textarea id="chatIn" placeholder="${coach?'Descreva o caso ou a sessão de hoje…':'Escreva sua dúvida…'}"></textarea><button class="btn" id="env">Enviar</button></form>
-    ${coach?'':'<p class="small muted" style="margin:8px 0 0">O Abacuque ajuda com dúvidas sobre as ferramentas. Para todo o resto, fale com o seu coach.</p>'}</div>`;
+    ${coach?'':'<p class="small muted" style="margin:8px 0 0">O Habacuque ajuda com dúvidas sobre as ferramentas. Para todo o resto, fale com o seu coach.</p>'}</div>`;
   const box = $('#msgs',el);
   const add = (role, txt) => { const d=document.createElement('div'); d.className='msg '+role; d.textContent = txt; box.appendChild(d); box.scrollTop = box.scrollHeight; return d; };
   add('assistant', intro); (msgs||[]).forEach(x=>add(x.role, x.conteudo));
   const input = $('#chatIn',el);
   input.addEventListener('keydown', e => { if (e.key==='Enter' && !e.shiftKey) { e.preventDefault(); $('#cf',el).requestSubmit(); } });
-  $('#cf',el).onsubmit = async e => { e.preventDefault(); const t = input.value.trim(); if (!t) return; input.value=''; add('user', t); const w = add('assistant', 'Abacuque está pensando…'); $('#env',el).disabled = true;
+  $('#cf',el).onsubmit = async e => { e.preventDefault(); const t = input.value.trim(); if (!t) return; input.value=''; add('user', t); const w = add('assistant', 'Habacuque está pensando…'); $('#env',el).disabled = true;
     try { const r = await chamar('abacuque', { mensagem: t, coachee_id: c?.id || null }); w.textContent = r.resposta; } catch(x){ w.textContent = 'Não consegui responder agora: ' + x.message; }
     $('#env',el).disabled = false; box.scrollTop = box.scrollHeight; };
 }
@@ -1391,7 +1495,7 @@ async function chatAbacuque(el, c, coach){
 async function rotasCoachee(r){
   const { data: me } = await sb.from('coachees').select('*').eq('user_id', S.user.id).maybeSingle();
   if (!me) { app.innerHTML = `<div class="centro card">Não encontramos o seu processo. Fale com o seu coach.<br><br><button class="btn sec" id="s">Sair</button></div>`; $('#s').onclick=()=>sb.auth.signOut(); return; }
-  const nav = [['inicio','Meu progresso'],['tarefas','Minhas tarefas'],['mapa','Meu Mapa VP'],['aplicar','Como aplicar'],['abacuque','Abacuque']];
+  const nav = [['inicio','Meu progresso'],['mensagem','Mensagem do dia'],['tarefas','Minhas tarefas'],['mapa','Meu Mapa VP'],['aplicar','Como aplicar'],['abacuque','Habacuque']];
   if (me.status==='encerrado') nav.push(['jornada','Minha jornada']);
   app.innerHTML = topo(nav) + `<main id="m"><div class="muted">Carregando…</div></main>`; ligarSair();
   const m = $('#m');
@@ -1401,8 +1505,9 @@ async function rotasCoachee(r){
     const p = r[0] || 'inicio';
     if (p==='tarefas') return await ceTarefas(m, me);
     if (p==='aplicar') return await ceAplicar(m, me, r[1]);
-    if (p==='abacuque') return await chatAbacuque(m, me, false);
+    if (p==='abacuque') return await chatHabacuque(m, me, false);
     if (p==='mapa') return await mapaVP(m, me);
+    if (p==='mensagem') return await ceMensagem(m, me, r[1]);
     if (p==='jornada' && me.status==='encerrado') return await ceJornada(m, me);
     return await ceInicio(m, me);
   } catch(e){ erro(e); }
@@ -1427,11 +1532,12 @@ async function ceInicio(m, me){
     <div class="linha"><a class="btn sec mini" target="_blank" rel="noopener" href="${gcalLink(pa,'Sessão de coaching','Sessão do meu processo de coaching. SVP: '+APP_URL())}">Adicionar à minha agenda</a><button class="btn sec mini" id="icsCe">Baixar .ics</button></div></div></div>`:''}
   ${(focos||[]).some(f=>f.meta) && !me.compromisso_em ? `<div class="card" style="margin-bottom:16px;border-left:5px solid var(--laranja)"><h2>✍️ Meu compromisso</h2><p>Eu, <b>${esc(me.nome)}</b>, me comprometo com as metas que defini no meu processo:</p><ul>${(focos||[]).filter(f=>f.meta).map(f=>`<li><b>${AREAS[f.area]}:</b> ${esc(f.meta)}${f.prazo?` (até ${fmtData(f.prazo)})`:''}</li>`).join('')}</ul><p class="small muted">Vou realizar as ações combinadas, registrar meu progresso no SVP e falar com meu coach quando tiver dificuldade.</p><button class="btn verde" id="aceitarCmp">Eu me comprometo</button></div>` : ''}
   ${(focos||[]).some(f=>f.crenca_nova) ? `<div class="card" style="margin-bottom:16px;background:#fbfaf6"><div class="small muted">Minhas frases para hoje</div>${(focos||[]).filter(f=>f.crenca_nova).map(f=>`<div style="font:600 17px Fraunces,serif;margin:6px 0">"${esc(f.crenca_nova)}"</div>`).join('')}</div>` : ''}
+  <a class="card" href="#/mensagem" style="display:block;text-decoration:none;margin-bottom:16px;background:linear-gradient(90deg,#fff7e6,#fff);border-left:5px solid var(--laranja)"><div class="linha espaco"><div><div style="font:600 19px Fraunces,serif">🌅 Mensagem do dia</div><div class="small muted">Uma palavra para cada área que você está transformando.</div></div><span class="btn mini">Abrir</span></div></a>
   <div class="card" id="cardPushCe" style="margin-bottom:16px"></div>
   <div class="grid g3" style="margin-bottom:16px">
     <div class="card"><div class="small muted">Seu processo</div><div style="font:600 28px Fraunces,serif">Sessão ${fin} de ${me.total_sessoes}</div><div class="barra" style="margin-top:8px"><i style="width:${pct}%"></i></div></div>
     <div class="card"><div class="small muted">Tarefas em aberto</div><div style="font:600 28px Fraunces,serif">${pend}</div><a href="#/tarefas" class="small">Ver minhas tarefas →</a></div>
-    <div class="card"><div class="small muted">Dúvida sobre uma ferramenta?</div><a href="#/aplicar" class="small">Veja o passo a passo em Como aplicar →</a><br><a href="#/abacuque" class="small">ou pergunte ao Abacuque →</a></div>
+    <div class="card"><div class="small muted">Dúvida sobre uma ferramenta?</div><a href="#/aplicar" class="small">Veja o passo a passo em Como aplicar →</a><br><a href="#/abacuque" class="small">ou pergunte ao Habacuque →</a></div>
   </div>
   ${ult?`<div class="card"><div class="linha espaco"><h2 style="margin:0">Sua Roda VP</h2><button class="btn sec mini" id="entAreasCe">📖 O que significa cada área?</button></div><div class="roda-wrap"><div class="roda">${rodaSVG(ult.notas,{selecionadas:(focos||[]).map(f=>f.area), comparar: ini!==ult? ini.notas : null})}</div>
     <div><h3>Suas 3 áreas de foco</h3>${(focos||[]).length? focos.map(f=>{ const h=(prog||[]).filter(p=>p.area===f.area && p.nota!=null).sort((a,b)=>(a.sessoes?.numero||0)-(b.sessoes?.numero||0)); return `<div class="card foco" style="border-left-color:${corDa(f.area)};padding:12px;margin-bottom:10px"><b>${AREAS[f.area]}</b><div class="small muted">Início: ${ini?.notas?.[f.area] ?? '–'}${h.length?` · Agora: <b style="color:var(--tinta)">${h.at(-1).nota}</b>`:''}</div>${f.meta?`<div class="small" style="margin-top:4px"><b>Meta:</b> ${esc(f.meta)}</div>`:''}${f.indicador?`<div class="small"><b>Como vou saber:</b> ${esc(f.indicador)}</div>`:''}${f.prazo?`<div class="small"><b>Prazo:</b> ${fmtData(f.prazo)}</div>`:''}${f.meta?critHTML(f,false):''}</div>`; }).join('') : '<p class="small muted">Seu coach vai definir as áreas de foco com você.</p>'}
@@ -1469,7 +1575,7 @@ async function ceAplicar(m, me, itemId){
       ${i.resumo?`<h3 class="secao">${i.tipo==='ferramenta'?'O que é':'Sobre'}</h3><div class="passo">${esc(i.resumo)}</div>`:''}
       ${i.tipo!=='ferramenta'?`<h3 class="secao">${i.tipo==='filme'?'Onde assistir':'Onde encontrar'}</h3>${ondeHTML(i,'passo')}`:''}
       <h3 class="secao">${i.tipo==='ferramenta'?'Passo a passo':'Como aproveitar'}</h3><div class="passo">${i.passo_a_passo?esc(i.passo_a_passo):'<span class="muted">Seu coach vai te orientar sobre este item.</span>'}</div>
-      ${lembrete}<div class="linha" style="margin-top:12px"><a class="btn sec" href="#/abacuque">Tirar dúvida com o Abacuque</a></div></div>`; return; }
+      ${lembrete}<div class="linha" style="margin-top:12px"><a class="btn sec" href="#/abacuque">Tirar dúvida com o Habacuque</a></div></div>`; return; }
   m.innerHTML = `<h1>Como aplicar</h1><p class="muted small">Toque numa ferramenta, livro ou filme que o seu coach passou para ver a explicação completa.</p>
     ${itens.length? `<div class="grid g2">${itens.map(i=>`<a class="card" href="#/aplicar/${i.id}" style="text-decoration:none"><span class="chip">${i.tipo}</span><h3 style="margin-top:8px">${esc(i.titulo)}</h3><div class="small muted">${esc((i.resumo||'').slice(0,140))}</div></a>`).join('')}</div>` : '<div class="card vazio">Quando o seu coach indicar ferramentas, livros ou filmes, eles aparecem aqui.</div>'}${lembrete}`;
 }
