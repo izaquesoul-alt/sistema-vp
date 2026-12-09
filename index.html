@@ -802,7 +802,7 @@ const CRITERIOS_META = [
 function critHTML(f, editavel){
   const c = f.criterios || {}; const n = CRITERIOS_META.filter(x=>c[x.k]).length;
   return `<div class="crit" style="margin-top:10px;background:#f8f9fb;border-radius:10px;padding:10px 12px"><div class="small" style="font-weight:700;margin-bottom:4px">As 5 perguntas da meta <span class="${n===5?'chip ok':'chip'}" style="margin-left:4px">${n===5?'✓ meta bem formulada':n+' de 5'}</span></div>
-    ${CRITERIOS_META.map(x=>`<label class="check small" style="margin:4px 0;font-weight:400" title="${esc(x.d)}"><input type="checkbox" data-crit="${x.k}" ${c[x.k]?'checked':''} ${editavel?'':'disabled'}> <span><b>${x.t}</b><br><span class="muted">${x.d}</span></span></label>`).join('')}</div>`;
+    ${CRITERIOS_META.map(x=>`<label class="check small" style="margin:4px 0;font-weight:400" title="${esc(x.d)}"><input type="checkbox" data-crit="${x.k}" ${c[x.k]?'checked':''} ${editavel?'':'disabled'}> <span><b>${x.t}</b>${['controle','ecologica'].includes(x.k)?' <span class="chip aviso" style="padding:1px 7px;font-size:11px">essencial</span>':''}<br><span class="muted">${x.d}</span></span></label>`).join('')}</div>`;
 }
 document.addEventListener('change', e => { const cb=e.target; if (!cb.dataset || cb.dataset.crit===undefined) return; const box = cb.closest('.crit'); const n = $$('[data-crit]:checked', box).length; const chip = $('.chip', box); chip.textContent = n===5?'✓ meta bem formulada':n+' de 5'; chip.className = n===5?'chip ok':'chip'; });
 const lerCrit = box => Object.fromEntries($$('[data-crit]', box).map(i=>[i.dataset.crit, i.checked]));
@@ -917,7 +917,23 @@ async function editorSessao(el, c, sid){
     const { error } = await sb.from('tarefas').insert({ coachee_id:c.id, sessao_id:sid, titulo, area: box.dataset.area, prazo: $('.acData',box).value || null, instrucoes: 'Ação do planejamento estratégico ('+AREAS[box.dataset.area]+').' });
     if (error) return erro(error); toast('Ação criada como tarefa.'); render(); });
   $('#salvarS',el).onclick = async () => { try { await salvar(); toast('Rascunho salvo.'); } catch(x){ erro(x); } };
-  $('#finalizar',el)?.addEventListener('click', async () => { if (!confirm('Finalizar e salvar a sessão? O resumo, as tarefas e o progresso ficam visíveis para o coachee.')) return; try { await salvar(); const { error } = await sb.from('sessoes').update({ status:'finalizada', finalizada_em: new Date().toISOString() }).eq('id', sid); if (error) throw error;
+  $('#finalizar',el)?.addEventListener('click', async () => {
+    // regra: no planejamento, cada meta precisa de "está no meu controle" e "é ecológica"
+    const pend = $$('.plano', el).filter(d => { const c = lerCrit(d); return !(c.controle && c.ecologica); }).map(d => AREAS[d.dataset.area]);
+    if (pend.length) {
+      const ok = await new Promise(res => modal(`<h2>Meta ainda não validada</h2>
+        <p>Antes de finalizar, cada meta precisa ter marcadas as duas perguntas essenciais:</p>
+        <ul><li><b>Está no meu controle</b>: depende do coachee, e não de outra pessoa.</li><li><b>É ecológica</b>: é boa para ele e para quem está ao redor.</li></ul>
+        <p>Falta em: <b>${pend.map(esc).join(', ')}</b>.</p>
+        <label>Caso especial? Registre o motivo (fica nas suas anotações privadas)</label><textarea id="motivoEsp" style="min-height:60px" placeholder="Ex.: meta será refinada na sessão 3"></textarea>
+        <br><br><div class="linha"><button class="btn" id="voltarAj">Voltar e ajustar</button><button class="btn sec" id="seguirEsp">Finalizar mesmo assim (caso especial)</button></div>`, (m2, fechar) => {
+          $('#voltarAj',m2).onclick = () => { fechar(); $('#planoBox',el)?.scrollIntoView({behavior:'smooth'}); res(false); };
+          $('#seguirEsp',m2).onclick = () => { const mot = $('#motivoEsp',m2).value.trim(); const sn = $('#sn',el); sn.value = (sn.value ? sn.value + '\n\n' : '') + `[Caso especial: sessão finalizada sem validar controle/ecologia em ${pend.join(', ')}]` + (mot ? ' Motivo: ' + mot : ''); fechar(); res(true); };
+          m2.parentElement.addEventListener('click', e => { if (e.target === m2.parentElement) res(false); });
+        }));
+      if (!ok) return;
+    } else if (!confirm('Finalizar e salvar a sessão? O resumo, as tarefas e o progresso ficam visíveis para o coachee.')) return;
+    try { await salvar(); const { error } = await sb.from('sessoes').update({ status:'finalizada', finalizada_em: new Date().toISOString() }).eq('id', sid); if (error) throw error;
       avisar('sessao_finalizada', { sessao_id: sid });
       const nT = (tars||[]).length; const n1 = c.nome.split(' ')[0];
       location.hash = `#/c/${c.id}/sessoes`;
