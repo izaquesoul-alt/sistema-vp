@@ -902,6 +902,8 @@ async function roteiroPara(numero, total){
   const m = await carregarRoteiros();
   if (m['s'+numero]) return m['s'+numero];
   if (numero === total && m.encerramento) return m.encerramento;
+  if (numero >= 3 && numero % 2 === 1 && m.ciclo_impar) return m.ciclo_impar;
+  if (numero >= 4 && numero % 2 === 0 && m.ciclo_par) return m.ciclo_par;
   if (numero >= 3 && m.acompanhamento) return m.acompanhamento;
   return null;
 }
@@ -1152,13 +1154,13 @@ async function coachBiblioteca(m, tipo){
   $('#novo').onclick = () => formItem(tipo, null);
 }
 
-const ROT_NOMES = { s1:'Sessão 1', s2:'Sessão 2', acompanhamento:'Sessões de acompanhamento (3ª em diante)', encerramento:'Sessão final' };
+const ROT_NOMES = { s1:'Sessão 1', s2:'Sessão 2', ciclo_impar:'Sessões ímpares (3, 5, 7…): repetem a lógica da 1', ciclo_par:'Sessões pares (4, 6, 8…): repetem a lógica da 2', acompanhamento:'Sessões de acompanhamento', encerramento:'Sessão final' };
 async function coachRoteiros(m){
   const mapa = await carregarRoteiros(true);
   const chaves = Object.keys(mapa).sort((a,b)=>(mapa[a].ordem||99)-(mapa[b].ordem||99));
   m.innerHTML = `<div class="linha espaco"><h1>Biblioteca</h1><button class="btn" id="novoRot">+ Roteiro para uma sessão específica</button></div>
   <nav class="abas">${Object.entries(TIPOS).map(([k,v])=>`<a href="#/biblioteca/${k}">${v}</a>`).join('')}<a href="#/biblioteca/roteiros" class="ativo">Roteiros das sessões</a></nav>
-  <p class="small muted">O roteiro aparece no topo da sessão correspondente, com checklist, tempo de cada etapa, perguntas de apoio e atalhos. A sessão 1 e a 2 têm roteiro próprio. Da 3ª em diante vale o de acompanhamento, e a última sessão usa o roteiro final. Você pode criar um roteiro específico para qualquer número de sessão.</p>
+  <p class="small muted">O roteiro aparece no topo da sessão correspondente, com checklist, tempo de cada etapa, perguntas de apoio e atalhos. O processo anda em ciclos: as sessões ímpares (3, 5, 7…) repetem a lógica da sessão 1, só com o necessário, e as pares (4, 6, 8…) repetem a lógica da sessão 2. A última sessão usa o roteiro final. Você pode criar um roteiro específico para qualquer número de sessão.</p>
   <div class="grid g2">${chaves.map(k=>{ const r=mapa[k]; const tot=(r.etapas||[]).reduce((a,e)=>a+(Number(e.minutos)||0),0);
     return `<div class="card"><div class="small muted">${esc(ROT_NOMES[k] || ('Sessão '+k.replace('s','')))} · ${(r.etapas||[]).length} etapas · ${tot} min ${r.coach_id?'<span class="chip ok">personalizado</span>':'<span class="chip">modelo SVP</span>'}</div><h3 style="margin-top:6px">${esc(r.titulo)}</h3><p class="small">${esc(r.objetivo||'')}</p><button class="btn sec mini" data-ed="${k}">Editar</button></div>`; }).join('')}</div>`;
   $$('[data-ed]', m).forEach(b => b.onclick = () => editarRoteiro(mapa[b.dataset.ed], b.dataset.ed));
