@@ -7,6 +7,9 @@
 <meta name="theme-color" content="#1f2a37">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SVP">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
 <style>
@@ -193,6 +196,100 @@ function modal(html, onMount){
   document.body.appendChild(f); onMount && onMount(f.firstElementChild, ()=>f.remove()); return f;
 }
 const linkConvite = token => `${location.origin}${location.pathname}#/convite/${token}`;
+const APP_URL = () => `${location.origin}${location.pathname}`;
+
+/* ---------- agenda, WhatsApp, notificações ---------- */
+const VAPID_PUBLIC = 'BFlqH1MobSEXMPOTzTmYQzmjh3-RWKXi71C5B5zrq3PDvMSI0Gvq1QMxb542FrtTPDxhSRln_46wlFDmUpM2cW4';
+const waNum = n => { const d = soDig(n); return d ? (d.length<=11 ? '55'+d : d) : ''; };
+const waLink = (num, texto) => `https://wa.me/${waNum(num)}?text=${encodeURIComponent(texto)}`;
+const fmtDH = iso => { const d=new Date(iso); return { data: d.toLocaleDateString('pt-BR',{weekday:'long', day:'2-digit', month:'2-digit'}), curta: d.toLocaleDateString('pt-BR'), hora: d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) }; };
+const ondeAg = a => a.modalidade==='online' ? `online${a.local?` (${a.local})`:''}` : (a.local || 'presencial');
+const diaRel = iso => { const d=new Date(iso), h=new Date(); const z=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(); const df=Math.round((z(d)-z(h))/86400000); return df===0?'hoje':df===1?'amanhã':df===-1?'ontem':`em ${fmtDH(iso).curta}`; };
+const utcStamp = d => d.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'');
+function gcalLink(a, titulo, detalhes=''){
+  const ini=new Date(a.inicio), fim=new Date(ini.getTime()+(a.duracao_min||60)*60000);
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(titulo)}&dates=${utcStamp(ini)}/${utcStamp(fim)}&details=${encodeURIComponent(detalhes)}&location=${encodeURIComponent(ondeAg(a))}`;
+}
+function baixarICS(a, titulo, detalhes=''){
+  const ini=new Date(a.inicio), fim=new Date(ini.getTime()+(a.duracao_min||60)*60000);
+  const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//SVP//Terra do Proposito//PT','BEGIN:VEVENT',`UID:${a.id}@svp`,`DTSTAMP:${utcStamp(new Date())}`,`DTSTART:${utcStamp(ini)}`,`DTEND:${utcStamp(fim)}`,`SUMMARY:${titulo}`,`DESCRIPTION:${detalhes.replace(/\n/g,'\\n')}`,`LOCATION:${ondeAg(a)}`,'BEGIN:VALARM','TRIGGER:-PT2H','ACTION:DISPLAY','DESCRIPTION:Lembrete da sessão','END:VALARM','BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:Sessão amanhã','END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const url=URL.createObjectURL(new Blob([ics],{type:'text/calendar'})); const l=document.createElement('a'); l.href=url; l.download='sessao-coaching.ics'; document.body.appendChild(l); l.click(); l.remove();
+}
+async function marcarWA(cid, chave){ await sb.from('lembretes_wa').upsert({ coachee_id: cid, chave, enviado_em: new Date().toISOString() }, { onConflict:'coachee_id,chave' }); }
+function avisar(acao, extra={}){ chamar('lembretes', { acao, ...extra }).catch(e=>console.warn('lembrete', e)); }
+function urlB64ToUint8(b){ const p='='.repeat((4-b.length%4)%4); const s=atob((b+p).replace(/-/g,'+').replace(/_/g,'/')); return Uint8Array.from([...s].map(c=>c.charCodeAt(0))); }
+const pushSuportado = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+async function statusPush(){
+  if (!pushSuportado()) return 'sem-suporte';
+  if (Notification.permission==='denied') return 'bloqueado';
+  const reg = await navigator.serviceWorker.getRegistration(); const sub = await reg?.pushManager.getSubscription();
+  return sub ? 'ativo' : 'inativo';
+}
+async function ativarPush(){
+  if (!pushSuportado()) { toast('Este navegador não aceita notificações. No iPhone, instale o SVP na tela inicial (Compartilhar › Adicionar à Tela de Início) e abra por lá.', 6000); return false; }
+  const perm = await Notification.requestPermission(); if (perm!=='granted') { toast('Permissão de notificação não concedida.'); return false; }
+  const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: urlB64ToUint8(VAPID_PUBLIC) });
+  const j = sub.toJSON();
+  const { error } = await sb.from('push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth, user_id: S.user.id }, { onConflict:'endpoint' });
+  if (error) { erro(error); return false; }
+  try { await chamar('lembretes', { acao:'teste' }); } catch(e){ console.warn(e); }
+  toast('Notificações ativadas neste aparelho ✓'); return true;
+}
+async function cardNotificacoes(el, papel){
+  const st = await statusPush();
+  const txt = { 'ativo':'✓ Notificações ativas neste aparelho.', 'inativo': papel==='coach'?'Receba no celular/computador: sessões do dia, anotações novas dos coachees e resumo diário.':'Receba no celular: lembrete das sessões, tarefas novas e prazos.', 'bloqueado':'As notificações estão bloqueadas neste navegador. Libere nas configurações do site (ícone de cadeado na barra de endereço).', 'sem-suporte':'Para receber notificações no iPhone, instale o SVP na tela inicial (Compartilhar › Adicionar à Tela de Início) e abra por lá.' }[st];
+  el.innerHTML = `<div class="linha espaco"><div class="small">🔔 ${txt}</div>${st==='inativo'?'<button class="btn mini" id="atvPush">Ativar notificações</button>':''}</div>`;
+  $('#atvPush', el)?.addEventListener('click', async () => { if (await ativarPush()) cardNotificacoes(el, papel); });
+}
+function textoConvite(c, a){ const d=fmtDH(a.inicio); return `Olá, ${c.nome.split(' ')[0]}! Nossa próxima sessão de coaching está marcada para ${d.data}, às ${d.hora} (${ondeAg(a)}).\n\nToque aqui para salvar na sua agenda: ${gcalLink(a, 'Sessão de coaching', 'Sessão do seu processo de coaching. Acompanhe pelo SVP: '+APP_URL())}\n\nAté lá!`; }
+function modalConvite(c, a){
+  const titulo = 'Sessão de coaching', det = 'Sessão do seu processo de coaching. Acompanhe pelo SVP: ' + APP_URL();
+  modal(`<h2>Convite da sessão</h2><p class="small muted">${esc(fmtDH(a.inicio).data)} às ${fmtDH(a.inicio).hora} · ${esc(ondeAg(a))}</p>
+    <div class="grid g2" style="margin-top:10px">
+      <a class="btn verde" target="_blank" rel="noopener" href="${waLink(c.whatsapp, textoConvite(c,a))}" id="cvWa">Enviar convite por WhatsApp</a>
+      ${c.email?`<a class="btn sec" href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Sessão de coaching · '+fmtDH(a.inicio).curta)}&body=${encodeURIComponent(textoConvite(c,a))}">Enviar por e-mail</a>`:''}
+      <a class="btn sec" target="_blank" rel="noopener" href="${gcalLink(a, 'Coaching · '+c.nome, 'Sessão com '+c.nome)}">Adicionar à MINHA agenda (Google)</a>
+      <button class="btn sec" id="cvIcs">Baixar arquivo de agenda (.ics)</button>
+    </div>
+    <p class="small muted" style="margin-top:10px">O convite leva um link que coloca a sessão direto na agenda do coachee, com lembrete. Ele também vê a próxima sessão no painel do SVP.</p>
+    <div class="linha" style="margin-top:8px"><button class="btn sec" data-fechar>Fechar</button></div>`, (el) => {
+      $('#cvIcs',el).onclick = () => baixarICS(a, titulo, det);
+      $('#cvWa',el).addEventListener('click', () => marcarWA(c.id, 'wa-convite:'+a.id));
+    });
+}
+function formAgendar(c, aExist, onOk){
+  const base = aExist ? new Date(aExist.inicio) : (()=>{ const d=new Date(); d.setDate(d.getDate()+7); d.setHours(19,0,0,0); return d; })();
+  const pad=n=>String(n).padStart(2,'0'); const dv=`${base.getFullYear()}-${pad(base.getMonth()+1)}-${pad(base.getDate())}`, hv=`${pad(base.getHours())}:${pad(base.getMinutes())}`;
+  modal(`<h2>${aExist?'Remarcar':'Agendar'} sessão · ${esc(c.nome.split(' ')[0])}</h2>
+    <div class="grid g2"><div><label>Data</label><input type="date" id="agD" value="${dv}"></div><div><label>Horário</label><input type="time" id="agH" value="${hv}"></div>
+    <div><label>Duração (min)</label><input type="number" id="agDur" value="${aExist?.duracao_min||60}" min="15" step="15"></div>
+    <div><label>Modalidade</label><select id="agM"><option value="presencial" ${aExist?.modalidade!=='online'?'selected':''}>Presencial</option><option value="online" ${aExist?.modalidade==='online'?'selected':''}>Online</option></select></div></div>
+    <label>Local ou link da chamada</label><input id="agL" value="${esc(aExist?.local||'')}" placeholder="Endereço, ou link do Google Meet / Zoom / WhatsApp">
+    <br><br><div class="linha"><button class="btn verde" id="agOk">Salvar e enviar convite</button><button class="btn sec" data-fechar>Cancelar</button></div>`, (el, fechar) => {
+      $('#agOk',el).onclick = async () => {
+        const inicio = new Date(`${$('#agD',el).value}T${$('#agH',el).value}:00`);
+        if (isNaN(inicio)) return toast('Informe data e horário.');
+        const d = { coachee_id:c.id, inicio: inicio.toISOString(), duracao_min:Number($('#agDur',el).value||60), modalidade:$('#agM',el).value, local:$('#agL',el).value||null, status:'agendada' };
+        const r = aExist ? await sb.from('agenda').update(d).eq('id', aExist.id).select().single() : await sb.from('agenda').insert(d).select().single();
+        if (r.error) return erro(r.error);
+        fechar(); toast('Sessão agendada.'); modalConvite(c, r.data); onOk && onOk();
+      };
+    });
+}
+async function cardAgenda(el, c){
+  const { data: ag } = await sb.from('agenda').select('*').eq('coachee_id', c.id).eq('status','agendada').gte('inicio', new Date(Date.now()-6*3600e3).toISOString()).order('inicio');
+  el.innerHTML = `<div class="card" style="margin-bottom:14px"><div class="linha espaco"><h3 style="margin:0">📅 Agenda</h3>${c.status==='encerrado'?'':'<button class="btn mini" id="agNova">+ Agendar sessão</button>'}</div>
+    ${(ag||[]).length ? ag.map(a=>`<div class="linha espaco small" style="padding:8px 0;border-bottom:1px dashed var(--linha)"><span><b>${esc(fmtDH(a.inicio).data)}</b> às ${fmtDH(a.inicio).hora} · ${esc(ondeAg(a))} <span class="chip">${diaRel(a.inicio)}</span></span>
+      <span class="linha"><button class="btn sec mini" data-cv="${a.id}">Convite</button><button class="btn sec mini" data-rm="${a.id}">Remarcar</button><button class="btn perigo mini" data-cc="${a.id}">Cancelar</button></span></div>`).join('') : '<p class="small muted">Nenhuma sessão agendada. Agende a próxima para o coachee receber convite e lembretes.</p>'}</div>`;
+  const acha = id => ag.find(a=>a.id===id);
+  $('#agNova',el)?.addEventListener('click', () => formAgendar(c, null, () => cardAgenda(el, c)));
+  $$('[data-cv]',el).forEach(b=>b.onclick=()=>modalConvite(c, acha(b.dataset.cv)));
+  $$('[data-rm]',el).forEach(b=>b.onclick=()=>formAgendar(c, acha(b.dataset.rm), () => cardAgenda(el, c)));
+  $$('[data-cc]',el).forEach(b=>b.onclick=async()=>{ if(!confirm('Cancelar esta sessão agendada?')) return; await sb.from('agenda').update({status:'cancelada'}).eq('id', b.dataset.cc); cardAgenda(el, c);
+    const a=acha(b.dataset.cc); if (c.whatsapp && confirm('Avisar o coachee pelo WhatsApp?')) window.open(waLink(c.whatsapp, `Olá, ${c.nome.split(' ')[0]}! Precisei desmarcar nossa sessão de ${fmtDH(a.inicio).data} às ${fmtDH(a.inicio).hora}. Já te envio uma nova data.`), '_blank'); });
+}
 async function chamar(fn, body){
   const { data, error } = await sb.functions.invoke(fn, { body });
   if (error) { let msg = error.message; try { const j = await error.context.json(); msg = j.erro || msg; } catch {} throw new Error(msg); }
@@ -271,14 +368,15 @@ async function telaNovaSenha(){
 }
 
 /* ================= COACH ================= */
-const NAV_COACH = [['coachees','Coachees'],['biblioteca/ferramenta','Biblioteca'],['abacuque','Abacuque']];
+const NAV_COACH = [['hoje','Hoje'],['coachees','Coachees'],['biblioteca/ferramenta','Biblioteca'],['abacuque','Abacuque']];
 
 async function rotasCoach(r){
   if (r[0]==='nova-senha' || r[0]==='senha') return telaNovaSenha();
-  if (!r[0] || r[0]==='inicio') { location.hash = '#/coachees'; return; }
+  if (!r[0] || r[0]==='inicio') { location.hash = '#/hoje'; return; }
   app.innerHTML = topo(NAV_COACH) + `<main id="m"><div class="muted">Carregando…</div></main>`; ligarSair();
   const m = $('#m');
   try {
+    if (r[0]==='hoje') return await coachHoje(m);
     if (r[0]==='coachees') return await coachLista(m);
     if (r[0]==='novo') return await coachCadastro(m, null);
     if (r[0]==='c') return await coachFicha(m, r[1], r[2] || 'estado', r[3]);
@@ -286,6 +384,51 @@ async function rotasCoach(r){
     if (r[0]==='abacuque') return await chatAbacuque(m, null, true);
     m.innerHTML = '<div class="vazio">Página não encontrada.</div>';
   } catch(e){ erro(e); }
+}
+
+async function coachHoje(m){
+  const agora = new Date(), hojeStr = (()=>{ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
+  const em2 = (()=>{ const d=new Date(Date.now()+2*86400e3); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; })();
+  const fimHoje = new Date(); fimHoje.setHours(23,59,59,999);
+  const [{ data: cs }, { data: ag }, { data: tar }, { data: env }] = await Promise.all([
+    sb.from('coachees').select('id,nome,whatsapp,email,status,user_id').neq('status','encerrado').order('nome'),
+    sb.from('agenda').select('*').eq('status','agendada').gte('inicio', new Date(Date.now()-3*3600e3).toISOString()).lte('inicio', new Date(Date.now()+8*86400e3).toISOString()).order('inicio'),
+    sb.from('tarefas').select('id,titulo,prazo,status,coachee_id,anotacao_coachee,atualizado_coachee_em,created_at,sessao_id,sessoes(status)'),
+    sb.from('lembretes_wa').select('coachee_id,chave,enviado_em'),
+  ]);
+  const C = Object.fromEntries((cs||[]).map(c=>[c.id,c]));
+  const enviado = (cid, k) => (env||[]).find(e=>e.coachee_id===cid && e.chave===k);
+  const liberada = t => !t.sessao_id || t.sessoes?.status==='finalizada';
+  const semana = `${agora.getFullYear()}-w${Math.ceil(((agora - new Date(agora.getFullYear(),0,1))/86400000 + 1)/7)}`;
+  const nome1 = c => c.nome.split(' ')[0];
+  const btnWA = (c, chave, texto, rotulo='Lembrar no WhatsApp') => c.whatsapp ? `<a class="btn ${enviado(c.id,chave)?'sec':'verde'} mini wa" target="_blank" rel="noopener" data-cid="${c.id}" data-k="${esc(chave)}" href="${waLink(c.whatsapp, texto)}">${enviado(c.id,chave)?'✓ Enviado · reenviar':rotulo}</a>` : '<span class="small muted">sem WhatsApp no cadastro</span>';
+  const item = (esq, dir) => `<div class="linha espaco" style="padding:9px 0;border-bottom:1px dashed var(--linha)"><div class="small">${esq}</div><div class="linha">${dir}</div></div>`;
+
+  const proximas = (ag||[]).filter(a=>C[a.coachee_id]);
+  const hojeAmanha = proximas.filter(a=>['hoje','amanhã'].includes(diaRel(a.inicio)));
+  const depois = proximas.filter(a=>!['hoje','amanhã'].includes(diaRel(a.inicio)));
+  const prazos = (tar||[]).filter(t=>C[t.coachee_id] && t.status!=='feita' && t.prazo && t.prazo<=em2 && liberada(t)).sort((a,b)=>a.prazo.localeCompare(b.prazo));
+  const anot = (tar||[]).filter(t=>C[t.coachee_id] && t.atualizado_coachee_em && (Date.now()-new Date(t.atualizado_coachee_em))<7*86400e3).sort((a,b)=>b.atualizado_coachee_em.localeCompare(a.atualizado_coachee_em));
+  const inativos = (cs||[]).filter(c=>{ if(c.status!=='em_andamento') return false; const minhas=(tar||[]).filter(t=>t.coachee_id===c.id && liberada(t)); const pend=minhas.filter(t=>t.status!=='feita'); if(!pend.length) return false;
+    const ult = minhas.map(t=>t.atualizado_coachee_em).filter(Boolean).sort().at(-1) || pend.map(t=>t.created_at).sort()[0]; return (Date.now()-new Date(ult))>7*86400e3; });
+  const semAgenda = (cs||[]).filter(c=>c.status==='em_andamento' && !proximas.some(a=>a.coachee_id===c.id));
+
+  m.innerHTML = `<h1>Hoje</h1><p class="muted" style="margin-top:-6px">${agora.toLocaleDateString('pt-BR',{weekday:'long', day:'numeric', month:'long'})}</p>
+  <div class="card" id="cardPush" style="margin-bottom:14px"></div>
+  <div class="grid g2">
+    <div class="card"><h3>📅 Sessões de hoje e amanhã</h3>${hojeAmanha.length ? hojeAmanha.map(a=>{ const c=C[a.coachee_id], d=fmtDH(a.inicio);
+      return item(`<b>${esc(c.nome)}</b> · ${diaRel(a.inicio)} às ${d.hora}<br><span class="muted">${esc(ondeAg(a))}</span>`, btnWA(c, 'wa-sessao:'+a.id, `Olá, ${nome1(c)}! Passando para lembrar da nossa sessão ${diaRel(a.inicio)}, às ${d.hora} (${ondeAg(a)}). Te espero!`) + `<a class="btn sec mini" href="#/c/${c.id}/sessoes">Abrir</a>`); }).join('') : '<p class="small muted">Nenhuma sessão hoje ou amanhã.</p>'}
+      ${depois.length?`<h3 style="margin-top:16px">Próximos dias</h3>${depois.map(a=>item(`<b>${esc(C[a.coachee_id].nome)}</b> · ${esc(fmtDH(a.inicio).data)} às ${fmtDH(a.inicio).hora}`, `<a class="btn sec mini" href="#/c/${a.coachee_id}/sessoes">Abrir</a>`)).join('')}`:''}</div>
+    <div class="card"><h3>⏰ Tarefas vencendo ou atrasadas</h3>${prazos.length ? prazos.map(t=>{ const c=C[t.coachee_id]; const atras=t.prazo<hojeStr; const q = t.prazo===hojeStr?'hoje':atras?`desde ${fmtData(t.prazo)}`:`em ${fmtData(t.prazo)}`;
+      return item(`<b>${esc(c.nome)}</b> · ${esc(t.titulo)}<br><span style="color:${atras?'#b42318':'var(--aviso)'}">${atras?'Atrasada':'Vence'} ${q}</span>`, btnWA(c, 'wa-prazo:'+t.id, atras ? `Olá, ${nome1(c)}! Como está a tarefa "${t.titulo}"? Ela venceu em ${fmtData(t.prazo)}. Registre no SVP o que você já fez, mesmo que seja pouco. Se travou em algo, me chama! ${APP_URL()}` : `Olá, ${nome1(c)}! A tarefa "${t.titulo}" vence ${q}. Lembre de registrar no SVP o que você fez: ${APP_URL()}`)); }).join('') : '<p class="small muted">Nenhuma tarefa vencendo nos próximos 2 dias.</p>'}</div>
+    <div class="card"><h3>📝 Anotações novas dos coachees (7 dias)</h3>${anot.length ? anot.slice(0,12).map(t=>{ const c=C[t.coachee_id];
+      return item(`<b>${esc(c.nome)}</b> · ${esc(t.titulo)} ${t.status==='feita'?'<span class="chip ok">feita</span>':''}<br><span class="muted">${new Date(t.atualizado_coachee_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc((t.anotacao_coachee||'').slice(0,90))}${(t.anotacao_coachee||'').length>90?'…':''}</span>`, `<a class="btn sec mini" href="#/c/${c.id}/tarefas">Ver</a>`); }).join('') : '<p class="small muted">Nenhuma anotação nova nos últimos 7 dias.</p>'}</div>
+    <div class="card"><h3>💬 Precisam de um empurrãozinho</h3>${inativos.length ? inativos.map(c=>item(`<b>${esc(c.nome)}</b><br><span class="muted">Sem registrar tarefas há mais de 7 dias</span>`, btnWA(c, 'wa-inativo:'+semana, `Olá, ${nome1(c)}! Como estão as tarefas desta semana? Quando puder, registre no SVP o que já fez. Isso faz muita diferença no seu progresso. Conte comigo! ${APP_URL()}`, 'Incentivar no WhatsApp'))).join('') : '<p class="small muted">Todos os coachees estão em dia. 👏</p>'}
+      ${semAgenda.length?`<h3 style="margin-top:16px">Sem próxima sessão marcada</h3>${semAgenda.map(c=>item(`<b>${esc(c.nome)}</b>`, `<button class="btn mini" data-ag="${c.id}">Agendar</button>`)).join('')}`:''}</div>
+  </div>`;
+  cardNotificacoes($('#cardPush', m), 'coach');
+  $$('.wa', m).forEach(a => a.addEventListener('click', () => { marcarWA(a.dataset.cid, a.dataset.k).then(()=>{ a.textContent='✓ Enviado · reenviar'; a.classList.remove('verde'); a.classList.add('sec'); }); }));
+  $$('[data-ag]', m).forEach(b => b.onclick = async () => { const { data: c } = await sb.from('coachees').select('*').eq('id', b.dataset.ag).single(); formAgendar(c, null, () => render()); });
 }
 
 async function coachLista(m){
@@ -573,10 +716,14 @@ async function abaSessoes(el, c, sess, sid){
   const { data: lista } = await sb.from('sessoes').select('id,numero,data,status,resumo,foto_path').eq('coachee_id', c.id).order('numero');
   const aberta = lista.find(s=>s.status==='aberta');
   const prox = (lista.at(-1)?.numero || 0) + 1;
-  el.innerHTML = `<div class="linha espaco"><h2 style="margin:0">Sessões</h2>${aberta?`<a class="btn" href="#/c/${c.id}/sessoes/${aberta.id}">Continuar sessão ${aberta.numero}</a>`: c.status==='encerrado'?'':`<button class="btn" id="iniciar">Iniciar sessão ${prox}</button>`}</div>
+  el.innerHTML = `<div id="agendaBox"></div><div class="linha espaco"><h2 style="margin:0">Sessões</h2>${aberta?`<a class="btn" href="#/c/${c.id}/sessoes/${aberta.id}">Continuar sessão ${aberta.numero}</a>`: c.status==='encerrado'?'':`<button class="btn" id="iniciar">Iniciar sessão ${prox}</button>`}</div>
   <div class="info-box" style="margin:12px 0">Enquanto a sessão estiver aberta, o coachee não acessa o painel. O que você liberar aparece para ele depois que a sessão for <b>finalizada e salva</b>.</div>
   ${lista.length? `<div class="card" style="padding:4px 14px"><table class="tabela"><tr><th>#</th><th>Data</th><th>Resumo</th><th>Status</th><th></th></tr>${lista.map(s=>`<tr><td><b>${s.numero}</b></td><td>${fmtData(s.data)}</td><td class="small">${esc((s.resumo||'').slice(0,140))}${(s.resumo||'').length>140?'…':''}</td><td>${s.status==='aberta'?'<span class="chip aviso">Aberta</span>':'<span class="chip ok">Finalizada</span>'}${s.foto_path?' 📷':''}</td><td><a class="btn sec mini" href="#/c/${c.id}/sessoes/${s.id}">Abrir</a></td></tr>`).join('')}</table></div>` : '<div class="card vazio">Nenhuma sessão registrada ainda.</div>'}`;
-  $('#iniciar',el)?.addEventListener('click', async () => { const { data, error } = await sb.from('sessoes').insert({ coachee_id: c.id, numero: prox }).select('id').single(); if (error) return erro(error); location.hash = `#/c/${c.id}/sessoes/${data.id}`; });
+  cardAgenda($('#agendaBox',el), c);
+  $('#iniciar',el)?.addEventListener('click', async () => { const { data, error } = await sb.from('sessoes').insert({ coachee_id: c.id, numero: prox }).select('id').single(); if (error) return erro(error);
+    const ini=new Date(); ini.setHours(0,0,0,0); const fim=new Date(); fim.setHours(23,59,59,999);
+    await sb.from('agenda').update({ status:'realizada' }).eq('coachee_id', c.id).eq('status','agendada').gte('inicio', ini.toISOString()).lte('inicio', fim.toISOString());
+    location.hash = `#/c/${c.id}/sessoes/${data.id}`; });
 }
 
 async function escolherItem(tipoInicial='ferramenta'){
@@ -644,7 +791,14 @@ async function editorSessao(el, c, sid){
     if (rows.length) { const p = await sb.from('progresso_area').upsert(rows, { onConflict:'sessao_id,area' }); if (p.error) throw p.error; }
   };
   $('#salvarS',el).onclick = async () => { try { await salvar(); toast('Rascunho salvo.'); } catch(x){ erro(x); } };
-  $('#finalizar',el)?.addEventListener('click', async () => { if (!confirm('Finalizar e salvar a sessão? O resumo, as tarefas e o progresso ficam visíveis para o coachee.')) return; try { await salvar(); const { error } = await sb.from('sessoes').update({ status:'finalizada', finalizada_em: new Date().toISOString() }).eq('id', sid); if (error) throw error; toast('Sessão finalizada. O coachee já pode ver.'); location.hash = `#/c/${c.id}/sessoes`; } catch(x){ erro(x); } });
+  $('#finalizar',el)?.addEventListener('click', async () => { if (!confirm('Finalizar e salvar a sessão? O resumo, as tarefas e o progresso ficam visíveis para o coachee.')) return; try { await salvar(); const { error } = await sb.from('sessoes').update({ status:'finalizada', finalizada_em: new Date().toISOString() }).eq('id', sid); if (error) throw error;
+      avisar('sessao_finalizada', { sessao_id: sid });
+      const nT = (tars||[]).length; const n1 = c.nome.split(' ')[0];
+      location.hash = `#/c/${c.id}/sessoes`;
+      setTimeout(() => modal(`<h2>Sessão ${s.numero} finalizada ✓</h2><p>${esc(n1)} já pode ver o resumo${nT?` e as ${nT} tarefa(s) nova(s)`:''}. Quem ativou as notificações recebe o aviso no celular automaticamente.</p>
+        <div class="grid g2"><a class="btn verde" target="_blank" rel="noopener" href="${waLink(c.whatsapp, `Olá, ${n1}! Sua sessão ${s.numero} já está no SVP, com o resumo${nT?` e ${nT} tarefa(s) nova(s)`:''}. Confira e registre por lá o que for fazendo: ${APP_URL()}`)}">Avisar no WhatsApp</a>
+        <button class="btn" id="agProx">Agendar a próxima sessão</button></div><div class="linha" style="margin-top:10px"><button class="btn sec" data-fechar>Fechar</button></div>`, (el2, fechar) => { $('#agProx',el2).onclick = () => { fechar(); formAgendar(c, null, () => render()); }; }), 500);
+    } catch(x){ erro(x); } });
   $('#reabrir',el)?.addEventListener('click', async () => { if (!confirm('Reabrir a sessão? O coachee perde o acesso ao painel até você finalizar de novo.')) return; await sb.from('sessoes').update({ status:'aberta' }).eq('id', sid); render(); });
   $('#novaT',el).onclick = () => formTarefa(c, sid, async () => { await salvar().catch(()=>{}); render(); });
   $$('[data-del]', el).forEach(b => b.onclick = async () => { if (!confirm('Remover esta tarefa?')) return; await sb.from('tarefas').delete().eq('id', b.dataset.del); await salvar().catch(()=>{}); render(); });
@@ -826,7 +980,12 @@ async function ceInicio(m, me){
   const fin = sess?.length || 0, pct = Math.min(100, Math.round(fin/me.total_sessoes*100));
   const ult = rodas?.at(-1), ini = rodas?.find(r=>r.momento==='inicial') || rodas?.[0];
   const pend = (tar||[]).filter(t=>t.status!=='feita').length;
+  const { data: prox } = await sb.from('agenda').select('*').eq('coachee_id', me.id).eq('status','agendada').gte('inicio', new Date(Date.now()-3600e3).toISOString()).order('inicio').limit(1);
+  const pa = prox?.[0];
   m.innerHTML = `<h1>Olá, ${esc(me.nome.split(' ')[0])}!</h1>
+  ${pa?`<div class="card" style="margin-bottom:16px;border-left:5px solid var(--ok)"><div class="linha espaco"><div><div class="small muted">Sua próxima sessão</div><div style="font:600 20px Fraunces,serif">${esc(fmtDH(pa.inicio).data)} às ${fmtDH(pa.inicio).hora}</div><div class="small">${esc(ondeAg(pa))} · ${diaRel(pa.inicio)}</div></div>
+    <div class="linha"><a class="btn sec mini" target="_blank" rel="noopener" href="${gcalLink(pa,'Sessão de coaching','Sessão do meu processo de coaching. SVP: '+APP_URL())}">Adicionar à minha agenda</a><button class="btn sec mini" id="icsCe">Baixar .ics</button></div></div></div>`:''}
+  <div class="card" id="cardPushCe" style="margin-bottom:16px"></div>
   <div class="grid g3" style="margin-bottom:16px">
     <div class="card"><div class="small muted">Seu processo</div><div style="font:600 28px Fraunces,serif">Sessão ${fin} de ${me.total_sessoes}</div><div class="barra" style="margin-top:8px"><i style="width:${pct}%"></i></div></div>
     <div class="card"><div class="small muted">Tarefas em aberto</div><div style="font:600 28px Fraunces,serif">${pend}</div><a href="#/tarefas" class="small">Ver minhas tarefas →</a></div>
@@ -836,6 +995,8 @@ async function ceInicio(m, me){
     <div><h3>Suas 3 áreas de foco</h3>${(focos||[]).length? focos.map(f=>{ const h=(prog||[]).filter(p=>p.area===f.area && p.nota!=null).sort((a,b)=>(a.sessoes?.numero||0)-(b.sessoes?.numero||0)); return `<div class="card foco" style="border-left-color:${corDa(f.area)};padding:12px;margin-bottom:10px"><b>${AREAS[f.area]}</b><div class="small muted">Início: ${ini?.notas?.[f.area] ?? '–'}${h.length?` · Agora: <b style="color:var(--tinta)">${h.at(-1).nota}</b>`:''}</div>${f.meta?`<div class="small" style="margin-top:4px"><b>Meta:</b> ${esc(f.meta)}</div>`:''}</div>`; }).join('') : '<p class="small muted">Seu coach vai definir as áreas de foco com você.</p>'}
     ${ini!==ult?'<p class="small muted">Linha tracejada = como você começou.</p>':''}</div></div></div>`:''}
   <div class="card" style="margin-top:16px"><h2>Suas sessões</h2>${(sess||[]).length? sess.map(s=>`<div style="padding:10px 0;border-bottom:1px solid var(--linha)"><b>Sessão ${s.numero}</b> <span class="small muted">· ${fmtData(s.data)}</span>${s.resumo?`<div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(s.resumo)}</div>`:''}</div>`).join('') : '<p class="small muted">Os resumos das sessões aparecem aqui depois de cada encontro.</p>'}</div>`;
+  $('#icsCe', m)?.addEventListener('click', () => baixarICS(pa, 'Sessão de coaching', 'Sessão do meu processo de coaching. SVP: '+APP_URL()));
+  cardNotificacoes($('#cardPushCe', m), 'coachee');
 }
 
 async function ceTarefas(m, me){
@@ -850,7 +1011,7 @@ async function ceTarefas(m, me){
     <button class="btn mini" style="margin-top:8px" data-salvar>Salvar</button></div>`).join('') : '<div class="card vazio">Nenhuma tarefa por enquanto. Elas aparecem aqui depois das sessões.</div>'}`;
   $$('[data-salvar]', m).forEach(b => b.onclick = async () => { const card = b.closest('[data-id]');
     const { error } = await sb.from('tarefas').update({ status: $('[data-k=status]',card).value, anotacao_coachee: $('[data-k=anotacao_coachee]',card).value }).eq('id', card.dataset.id);
-    error? erro(error) : toast('Anotação salva. Seu coach vai ver.'); });
+    if (error) return erro(error); toast('Anotação salva. Seu coach vai ver.'); avisar('anotacao', { tarefa_id: card.dataset.id }); });
 }
 
 async function ceAplicar(m, me, itemId){
@@ -878,6 +1039,7 @@ async function ceJornada(m, me){
 }
 
 /* ================= início ================= */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 await carregarSessao();
 if (location.hash.includes('type=recovery')) location.hash = '#/nova-senha';
 render();
