@@ -424,7 +424,7 @@ async function coachHoje(m){
   const fimHoje = new Date(); fimHoje.setHours(23,59,59,999);
   const { data: mVenc } = await sb.from('marcos').select('id,titulo,area,data_prevista,coachee_id').eq('status','pendente').lte('data_prevista', hojeStr).order('data_prevista');
   const [{ data: cs }, { data: ag }, { data: tar }, { data: env }] = await Promise.all([
-    sb.from('coachees').select('id,nome,whatsapp,email,status,user_id').neq('status','encerrado').order('nome'),
+    sb.from('coachees').select('id,nome,whatsapp,email,status,user_id').in('status',['cadastro','em_andamento']).order('nome'),
     sb.from('agenda').select('*').eq('status','agendada').gte('inicio', new Date(Date.now()-3*3600e3).toISOString()).lte('inicio', new Date(Date.now()+8*86400e3).toISOString()).order('inicio'),
     sb.from('tarefas').select('id,titulo,prazo,status,coachee_id,anotacao_coachee,atualizado_coachee_em,created_at,sessao_id,sessoes(status)'),
     sb.from('lembretes_wa').select('coachee_id,chave,enviado_em'),
@@ -468,14 +468,15 @@ async function coachHoje(m){
 async function coachLista(m){
   const { data: cs, error } = await sb.from('coachees').select('id,nome,status,total_sessoes,whatsapp,user_id,sessoes(numero,status)').order('created_at',{ascending:false});
   if (error) throw error;
-  const ativos = cs.filter(c=>c.status!=='encerrado'), enc = cs.filter(c=>c.status==='encerrado');
+  const ativos = cs.filter(c=>['cadastro','em_andamento'].includes(c.status)), enc = cs.filter(c=>c.status==='encerrado'), arq = cs.filter(c=>c.status==='arquivado');
   const card = c => { const fin = (c.sessoes||[]).filter(s=>s.status==='finalizada').length; const aberta=(c.sessoes||[]).some(s=>s.status==='aberta'); const pct=Math.min(100,Math.round(fin/c.total_sessoes*100));
-    return `<div class="card coachee-card" data-id="${c.id}"><div class="linha espaco"><h3 style="margin:0">${esc(c.nome)}</h3>${aberta?'<span class="chip aviso">Em sessão</span>':c.status==='encerrado'?'<span class="chip ok">Encerrado</span>':c.status==='cadastro'?'<span class="chip">Cadastro</span>':'<span class="chip az">Em andamento</span>'}</div>
+    return `<div class="card coachee-card" data-id="${c.id}"><div class="linha espaco"><h3 style="margin:0">${esc(c.nome)}</h3>${aberta?'<span class="chip aviso">Em sessão</span>':c.status==='encerrado'?'<span class="chip ok">Encerrado</span>':c.status==='arquivado'?'<span class="chip">Arquivado</span>':c.status==='cadastro'?'<span class="chip">Cadastro</span>':'<span class="chip az">Em andamento</span>'}</div>
     <div class="small muted" style="margin:6px 0 8px">Sessão ${fin} de ${c.total_sessoes} · ${c.user_id?'acesso ativo':'acesso não ativado'}</div><div class="barra"><i style="width:${pct}%"></i></div></div>`; };
   m.innerHTML = `<div class="linha espaco"><h1>Coachees</h1><a class="btn" href="#/novo">+ Novo coachee</a></div>
     ${cs.length? '' : `<div class="card vazio">Nenhum coachee ainda. Comece pelo cadastro e pela anamnese.<br><br><a class="btn" href="#/novo">Cadastrar o primeiro coachee</a></div>`}
     <div class="grid g3">${ativos.map(card).join('')}</div>
-    ${enc.length?`<h2 style="margin-top:28px">Processos encerrados</h2><div class="grid g3">${enc.map(card).join('')}</div>`:''}`;
+    ${enc.length?`<h2 style="margin-top:28px">Processos encerrados</h2><div class="grid g3">${enc.map(card).join('')}</div>`:''}
+    ${arq.length?`<details style="margin-top:28px"><summary class="small muted" style="cursor:pointer">Arquivados (${arq.length})</summary><div class="grid g3" style="margin-top:12px">${arq.map(card).join('')}</div></details>`:''}`;
   $$('.coachee-card', m).forEach(el=>el.onclick=()=>location.hash='#/c/'+el.dataset.id);
 }
 
@@ -634,6 +635,26 @@ function painelFamilia(c, fam){
     <p class="small muted" style="margin:8px 0 0">Clique para ver detalhes. Dados completos na aba Cadastro.</p></aside>`;
 }
 
+
+function gerenciarCoachee(c){
+  const arq = c.status==='arquivado';
+  modal(`<div class="linha espaco"><h2 style="margin:0">Gerenciar · ${esc(c.nome)}</h2><button class="btn sec mini" data-fechar>Fechar</button></div>
+    <div class="card" style="margin-top:12px"><h3>🏁 Finalizar o processo</h3><p class="small">Mostra a comparação da Roda VP, os marcos e as tarefas, e libera a "Minha jornada" (fotos e evolução) para o coachee.</p><a class="btn sec mini" href="#/c/${c.id}/encerramento" data-fechar>Ir para o Encerramento</a></div>
+    <div class="card" style="margin-top:10px"><h3>🗂️ ${arq?'Desarquivar':'Arquivar'}</h3><p class="small">${arq?'Volta para a lista principal de coachees.':'Tira da lista principal, da aba Hoje e dos lembretes, sem apagar nada. As sessões agendadas são canceladas. Dá para desarquivar quando quiser.'}</p><button class="btn sec mini" id="gArq">${arq?'Desarquivar':'Arquivar coachee'}</button></div>
+    <div class="card" style="margin-top:10px;border-color:#f3c7c3"><h3 style="color:#b42318">🗑️ Excluir definitivamente</h3><p class="small">Apaga <b>tudo</b>: cadastro, família, sessões, anotações, tarefas, metas, fotos e o acesso do coachee. <b>Não dá para desfazer.</b> Use quando o coachee pedir a exclusão dos dados (LGPD) ou em cadastros feitos por engano.</p>
+      <label>Para confirmar, digite o nome completo: <b>${esc(c.nome)}</b></label><input id="gNome" autocomplete="off"><br><br><button class="btn perigo" id="gDel">Excluir definitivamente</button></div>`, (el, fechar) => {
+    $('#gArq',el).onclick = async () => {
+      if (!arq && !confirm(`Arquivar ${c.nome}?`)) return;
+      const { error } = await sb.from('coachees').update({ status: arq ? 'em_andamento' : 'arquivado' }).eq('id', c.id); if (error) return erro(error);
+      if (!arq) await sb.from('agenda').update({ status:'cancelada' }).eq('coachee_id', c.id).eq('status','agendada');
+      fechar(); toast(arq ? 'Coachee desarquivado.' : 'Coachee arquivado.'); location.hash = '#/coachees'; render(); };
+    $('#gDel',el).onclick = async () => {
+      if ($('#gNome',el).value.trim().toLowerCase() !== c.nome.trim().toLowerCase()) return toast('O nome digitado não confere.');
+      if (!confirm('Última confirmação: excluir todos os dados de ' + c.nome + '? Isso não pode ser desfeito.')) return;
+      try { await chamar('svp-auth', { acao:'excluir_coachee', coachee_id: c.id, confirmar: $('#gNome',el).value }); fechar(); toast('Coachee excluído.'); location.hash = '#/coachees'; } catch(x){ erro(x); } };
+  });
+}
+
 /* ---------- Ficha do coachee ---------- */
 async function coachFicha(m, id, aba, sub){
   const [{ data: c, error }, { data: fam }] = await Promise.all([ sb.from('coachees').select('*').eq('id', id).single(), sb.from('familiares').select('*').eq('coachee_id', id) ]);
@@ -645,7 +666,7 @@ async function coachFicha(m, id, aba, sub){
   const ocultar = store.get('svp_ocultar_fam')==='1';
   m.innerHTML = `<div class="linha espaco"><div><a href="#/coachees" class="small muted">← Coachees</a><h1 style="margin-top:4px">${esc(c.nome)}</h1>
      <div class="linha small muted">Sessão ${fin} de ${c.total_sessoes} ${aberta?`<span class="chip aviso">Sessão ${aberta.numero} em andamento: o coachee não acessa até você finalizar</span>`:''} ${c.status==='encerrado'?'<span class="chip ok">Processo encerrado</span>':''}</div></div>
-     <div class="linha">${ocultar?'<button class="btn sec mini" id="mostrarFam">Mostrar família</button>':''}<button class="btn sec mini" id="btLink">Link de acesso</button></div></div>
+     <div class="linha">${ocultar?'<button class="btn sec mini" id="mostrarFam">Mostrar família</button>':''}<button class="btn sec mini" id="btLink">Link de acesso</button><button class="btn sec mini" id="btGer">⋯ Gerenciar</button></div></div>
     <nav class="abas">${ABAS.map(([k,t])=>`<a href="#/c/${id}/${k}" class="${aba===k?'ativo':''}">${t}</a>`).join('')}</nav>
     <div class="layout-ficha ${ocultar?'sem-painel':''}"><div id="conteudo"></div>${ocultar?'':painelFamilia(c, fam||[])}</div>`;
   $('#btLink').onclick = async () => {
@@ -653,6 +674,7 @@ async function coachFicha(m, id, aba, sub){
       modal(`<h2>Acesso já ativado</h2><p>${esc(c.nome.split(' ')[0])} já criou a senha e entra com o e-mail. Se ele esqueceu a senha, gere um novo link: o acesso antigo é apagado e ele cria uma senha nova.</p><div class="linha"><button class="btn" id="novo">Gerar novo link</button><button class="btn sec" data-fechar>Fechar</button></div>`, (el, fechar)=>{ $('#novo',el).onclick=async()=>{ try{ const r = await chamar('svp-auth',{acao:'novo_link',coachee_id:id}); fechar(); mostrarConvite({...c, convite_token:r.token}); }catch(x){erro(x)} }; });
     } else mostrarConvite(c);
   };
+  $('#btGer').onclick = () => gerenciarCoachee(c);
   $('#ocultarFam')?.addEventListener('click', e=>{ e.preventDefault(); store.set('svp_ocultar_fam','1'); render(); });
   $('#mostrarFam')?.addEventListener('click', ()=>{ store.set('svp_ocultar_fam','0'); render(); });
   $$('.painel-fam .item').forEach(it=>it.onclick=()=>$('#det'+it.dataset.i)?.classList.toggle('aberto'));
@@ -907,9 +929,53 @@ async function roteiroPara(numero, total){
   if (numero >= 3 && m.acompanhamento) return m.acompanhamento;
   return null;
 }
+
+async function contextoSessao(c, s, focos){
+  const hoje = hojeISO();
+  const [{ data: ant }, { data: tars }, { data: marcos }, { data: prog }, { data: ag }, { data: rodas }] = await Promise.all([
+    sb.from('sessoes').select('id,numero,resumo,data').eq('coachee_id', c.id).lt('numero', s.numero).order('numero', { ascending:false }).limit(1),
+    sb.from('tarefas').select('id,titulo,status,prazo,sessao_id,anotacao_coachee,atualizado_coachee_em,area').eq('coachee_id', c.id),
+    sb.from('marcos').select('id,titulo,area,status,data_prevista').eq('coachee_id', c.id),
+    sb.from('progresso_area').select('area,nota,sessoes(numero)').eq('coachee_id', c.id),
+    sb.from('agenda').select('id').eq('coachee_id', c.id).eq('status','agendada').gt('inicio', new Date().toISOString()),
+    sb.from('rodas').select('momento').eq('coachee_id', c.id),
+  ]);
+  const a = ant?.[0]; const ts = tars||[]; const ms = marcos||[];
+  const combinados = a ? ts.filter(x=>x.sessao_id===a.id) : [];
+  const pend = ts.filter(x=>x.status!=='feita' && x.sessao_id!==s.id);
+  const anotNovas = a ? ts.filter(x=>x.atualizado_coachee_em && x.atualizado_coachee_em.slice(0,10) >= (a.data||'')) : [];
+  const avisos = [];
+  const mVenc = ms.filter(m=>m.status==='pendente' && m.data_prevista && m.data_prevista<=hoje);
+  if (mVenc.length) avisos.push(['🏁', `${mVenc.length} marco(s) com data vencida para avaliar: ${mVenc.slice(0,3).map(m=>esc(m.titulo)).join(', ')}${mVenc.length>3?'…':''}`, 'metas']);
+  const atras = pend.filter(x=>x.prazo && x.prazo<hoje);
+  if (atras.length) avisos.push(['⏰', `${atras.length} tarefa(s) atrasada(s). Vale entender o que impediu.`, 'vertarefas']);
+  for (const f of focos||[]) {
+    const cr = f.criterios||{};
+    if (f.meta && !(cr.controle && cr.ecologica)) avisos.push(['🧭', `${AREAS[f.area]}: meta ainda sem "controle" e "ecologia" validados.`, 'planejamento']);
+    if (!f.meta && s.numero>=2) avisos.push(['🎯', `${AREAS[f.area]}: meta ainda não definida.`, 'planejamento']);
+    if (f.compromisso!=null && f.compromisso<8) avisos.push(['🔥', `${AREAS[f.area]}: compromisso ${f.compromisso}/10. Explore o que falta.`, null]);
+    if (f.meta && !ms.some(m=>m.area===f.area)) avisos.push(['🪜', `${AREAS[f.area]}: sem marcos. Divida a meta em etapas.`, 'metas']);
+    const h = (prog||[]).filter(p=>p.area===f.area && p.nota!=null).sort((x,y)=>(x.sessoes?.numero||0)-(y.sessoes?.numero||0));
+    if (h.length>=2 && h.at(-1).nota < h.at(-2).nota) avisos.push(['📉', `${AREAS[f.area]}: a nota caiu de ${h.at(-2).nota} para ${h.at(-1).nota}. Investigue o que aconteceu.`, null]);
+  }
+  const meio = Math.ceil(c.total_sessoes/2) + 1;
+  if (s.numero >= meio && !(rodas||[]).some(r=>r.momento==='intermediaria') && s.numero < c.total_sessoes) avisos.push(['🎯', 'Meio do processo: refaça a Roda VP completa como avaliação Intermediária.', 'roda']);
+  if (s.numero>=2 && (focos||[]).some(f=>f.meta) && !c.compromisso_em) avisos.push(['✍️', 'O coachee ainda não aceitou o termo de compromisso no painel.', null]);
+  if (!(ag||[]).length && s.numero < c.total_sessoes) avisos.push(['📅', 'Ainda não há próxima sessão agendada.', 'agendar']);
+  if (s.numero === c.total_sessoes - 1) avisos.push(['🏁', 'Penúltima sessão: prepare o coachee para o encerramento e a Roda VP final.', null]);
+  return `<div style="background:#f8f9fb;border-radius:10px;padding:10px 12px;margin:10px 0">
+    <div class="small" style="font-weight:700;margin-bottom:4px">Contexto desta sessão</div>
+    ${a?`<div class="small"><b>Sessão ${a.numero}:</b> ${esc((a.resumo||'sem resumo').slice(0,220))}${(a.resumo||'').length>220?'…':''}</div>`:'<div class="small muted">Primeira sessão do coachee.</div>'}
+    ${combinados.length?`<div class="small" style="margin-top:4px"><b>Combinados da última sessão:</b> ${combinados.map(x=>`${x.status==='feita'?'✅':x.status==='em_andamento'?'🟡':'⏳'} ${esc(x.titulo)}`).join(' · ')}</div>`:''}
+    ${anotNovas.length?`<div class="small" style="margin-top:4px">📝 ${anotNovas.length} anotação(ões) nova(s) do coachee desde a última sessão.</div>`:''}
+    ${avisos.length?`<div class="small" style="font-weight:700;margin-top:8px">Pontos de atenção para hoje</div>${avisos.map(([i,txt,ac])=>`<div class="linha espaco small" style="padding:2px 0"><span>${i} ${txt}</span>${ac?`<button class="btn sec mini" data-acao="${ac}">Abrir</button>`:''}</div>`).join('')}`:'<div class="small" style="margin-top:6px">✓ Nenhum ponto de atenção. O processo está em dia.</div>'}
+  </div>`;
+}
+
 const ACOES_ROT = { cadastro:'📋 Abrir cadastro', roda:'🎯 Abrir Roda VP', focos:'🎯 Áreas prioritárias', vertarefas:'📝 Ver anotações do coachee', tarefas:'➕ Criar tarefa', foto:'📷 Tirar foto', agendar:'📅 Agendar próxima', planejamento:'🧭 Ir ao planejamento', encerramento:'🏁 Abrir encerramento', biblioteca:'📚 Abrir Biblioteca', metas:'🏁 Metas e marcos' };
-function renderRoteiro(box, rot, s, c, fx){
-  if (!rot) { box.innerHTML = `<div class="card small muted" style="margin-bottom:14px">Sem roteiro para esta sessão. Você pode criar um em Biblioteca › Roteiros.</div>`; return; }
+function renderRoteiro(box, rot, s, c, fx, ctxHTML=''){
+  if (!rot) { box.innerHTML = `<div class="card" style="margin-bottom:14px"><div class="small muted">Sem roteiro para esta sessão. Você pode criar um em Biblioteca › Roteiros das sessões.</div>${ctxHTML}</div>`; }
+  if (!rot) { $$('[data-acao]', box).forEach(b => b.onclick = () => { const a=b.dataset.acao; if (a==='metas') return fx.salvarAntes(`#/c/${c.id}/metas`); if (a==='vertarefas') return fx.salvarAntes(`#/c/${c.id}/tarefas`); if (a==='roda') return fx.salvarAntes(`#/c/${c.id}/estado`); if (a==='agendar') return fx.agendar(); if (a==='planejamento') return fx.plano(); }); return; }
   const chk = s.roteiro_check || {}; const et = rot.etapas || [];
   const total = et.reduce((a,e)=>a+(Number(e.minutos)||0),0);
   const feitas = () => et.filter((_,i)=>chk[i]).length;
@@ -917,6 +983,7 @@ function renderRoteiro(box, rot, s, c, fx){
     <summary style="cursor:pointer;list-style:none"><div class="linha espaco"><div><div class="small muted">Roteiro sugerido · ${total} min</div><h3 style="margin:2px 0 0;font-size:17px">${esc(rot.titulo)}</h3></div><span class="chip az" id="rotProg">${feitas()} de ${et.length} etapas</span></div></summary>
     ${rot.objetivo?`<p class="small" style="margin:10px 0 4px"><b>Objetivo:</b> ${esc(rot.objetivo)}</p>`:''}
     ${rot.dica?`<div class="info-box small" style="margin:8px 0">💡 ${esc(rot.dica)}</div>`:''}
+    ${ctxHTML}
     ${et.map((e,i)=>`<div style="padding:10px 0;border-top:1px dashed var(--linha)">
       <label class="check" style="margin:0;font-weight:600"><input type="checkbox" data-i="${i}" ${chk[i]?'checked':''}> ${i+1}. ${esc(e.titulo)} <span class="muted" style="font-weight:400">· ${e.minutos||0} min</span></label>
       <div class="small" style="margin:4px 0 0 24px">${esc(e.descricao||'')}</div>
@@ -966,6 +1033,7 @@ function planoHTML(focos, tars, ex={}){
 }
 
 async function editorSessao(el, c, sid){
+  const fx_irEstado = () => { location.hash = `#/c/${c.id}/estado`; };
   const [{ data: s, error }, { data: nota }, { data: focos }, { data: prog }, { data: tars }] = await Promise.all([
     sb.from('sessoes').select('*').eq('id', sid).single(),
     sb.from('sessao_notas').select('notas').eq('sessao_id', sid).maybeSingle(),
@@ -1006,11 +1074,12 @@ async function editorSessao(el, c, sid){
     if (rows.length) { const p = await sb.from('progresso_area').upsert(rows, { onConflict:'sessao_id,area' }); if (p.error) throw p.error; }
     for (const d of $$('.plano', el)) { const upd={ criterios: lerCrit(d) }; $$('[data-k]',d).forEach(i=>upd[i.dataset.k]=i.value||null); if (d.dataset.cmpTocado) upd.compromisso = Number($('.cmp',d).value); else delete upd.compromisso; const r = await sb.from('areas_foco').update(upd).eq('id', d.dataset.id); if (r.error) throw r.error; }
   };
+  const ctxHTML = await contextoSessao(c, s, focos||[]);
   renderRoteiro($('#roteiroBox',el), rot, s, c, {
     salvarAntes: async (hash) => { try { await salvar(); } catch(x){ erro(x); return; } location.hash = hash; },
     tarefa: () => $('#novaT',el).click(), foto: () => $('#foto',el).click(), agendar: () => formAgendar(c, null),
-    plano: () => $('#planoBox',el)?.scrollIntoView({behavior:'smooth'}),
-  });
+    plano: () => { const pb = $('#planoBox',el); if (pb) pb.scrollIntoView({behavior:'smooth'}); else fx_irEstado(); },
+  }, ctxHTML);
   $$('[data-crit]', el).forEach(cb => cb.onchange = () => { const box = cb.closest('.crit'); const n = $$('[data-crit]:checked', box).length; const chip = $('.chip', box); chip.textContent = n===5?'✓ meta bem formulada':n+' de 5'; chip.className = n===5?'chip ok':'chip'; });
   $$('.addApoio', el).forEach(b => b.onclick = () => { const ta = $('[data-k=apoio]', b.closest('.plano')); ta.value = ta.value ? ta.value + ', ' + b.dataset.n : b.dataset.n; });
   $$('.cmp', el).forEach(r => r.oninput = () => { const box = r.closest('.plano'); box.dataset.cmpTocado = '1'; $('.cmpV',box).textContent = r.value; $('.cmpAviso',box).style.display = Number(r.value) < 8 ? '' : 'none'; });
