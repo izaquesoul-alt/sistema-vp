@@ -1367,10 +1367,11 @@ async function ceMensagem(m, me, diaParam){
 
 /* ---------- Biblioteca ---------- */
 const TIPOS = { ferramenta:'Ferramentas', livro:'Livros', filme:'Filmes' };
+const AMAZON_TAG = 'terradopropos-20';
 function linksOnde(i){
   const q = encodeURIComponent(i.titulo + (i.tipo==='livro' && i.autor ? ' ' + i.autor : ''));
   if (i.tipo==='filme') return `<a target="_blank" rel="noopener" href="https://www.justwatch.com/br/busca?q=${encodeURIComponent(i.titulo)}">Ver disponibilidade atualizada ↗</a>`;
-  if (i.tipo==='livro') return `<a target="_blank" rel="noopener" href="https://www.amazon.com.br/s?k=${q}&i=stripbooks">Buscar na Amazon ↗</a> · <a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=bks&q=${q}">Google Livros ↗</a>`;
+  if (i.tipo==='livro') return `<a target="_blank" rel="noopener sponsored" href="https://www.amazon.com.br/s?k=${q}&i=stripbooks&tag=${AMAZON_TAG}">Comprar na Amazon ↗</a> · <a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=bks&q=${q}">Google Livros ↗</a><br><span class="muted" style="font-size:11px">Como associado da Amazon, ganho com compras qualificadas.</span>`;
   return '';
 }
 function ondeHTML(i, cls='small'){
