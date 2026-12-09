@@ -919,11 +919,13 @@ function renderRoteiro(box, rot, s, c, fx){
       <label class="check" style="margin:0;font-weight:600"><input type="checkbox" data-i="${i}" ${chk[i]?'checked':''}> ${i+1}. ${esc(e.titulo)} <span class="muted" style="font-weight:400">· ${e.minutos||0} min</span></label>
       <div class="small" style="margin:4px 0 0 24px">${esc(e.descricao||'')}</div>
       ${(e.perguntas||[]).length?`<ul class="small" style="margin:6px 0 0 24px;color:var(--tinta2)">${e.perguntas.map(q=>`<li><i>${esc(q)}</i></li>`).join('')}</ul>`:''}
-      ${(e.acoes||[]).length?`<div class="linha" style="margin:8px 0 0 24px">${e.acoes.filter(a=>ACOES_ROT[a]).map(a=>`<button class="btn sec mini" data-acao="${a}">${ACOES_ROT[a]}</button>`).join('')}</div>`:''}
+      ${(e.acoes||[]).length?`<div class="linha" style="margin:8px 0 0 24px">${e.acoes.filter(a=>ACOES_ROT[a]||a.startsWith('item:')).map(a=>`<button class="btn ${a.startsWith('item:')?'':'sec'} mini" data-acao="${a}">${a.startsWith('item:')?'📖 Abrir roteiro da ferramenta':ACOES_ROT[a]}</button>`).join('')}</div>`:''}
     </div>`).join('')}
     <p class="small muted" style="margin:8px 0 0">As etapas marcadas ficam salvas. Para mudar o roteiro, vá em Biblioteca › Roteiros.</p></details>`;
   $$('input[data-i]', box).forEach(cb => cb.onchange = async () => { chk[cb.dataset.i] = cb.checked; s.roteiro_check = chk; $('#rotProg',box).textContent = `${feitas()} de ${et.length} etapas`; await sb.from('sessoes').update({ roteiro_check: chk }).eq('id', s.id); });
-  $$('[data-acao]', box).forEach(b => b.onclick = (ev) => { ev.preventDefault(); const a = b.dataset.acao;
+  $$('[data-acao]', box).forEach(b => b.onclick = async (ev) => { ev.preventDefault(); const a = b.dataset.acao;
+    if (a.startsWith('item:')) { const { data: it } = await sb.from('biblioteca').select('titulo,resumo,passo_a_passo').eq('id', a.slice(5)).maybeSingle(); if (!it) return toast('Ferramenta não encontrada na Biblioteca.');
+      return modal(`<div class="linha espaco"><h2 style="margin:0">${esc(it.titulo)}</h2><button class="btn sec mini" data-fechar>Fechar</button></div>${it.resumo?`<p class="small muted">${esc(it.resumo)}</p>`:''}<div class="passo" style="font-size:15px">${esc(it.passo_a_passo||'')}</div><div class="linha" style="margin-top:12px"><button class="btn" data-fechar>Fechar</button></div>`); }
     if (a==='cadastro') return fx.salvarAntes(`#/c/${c.id}/cadastro`);
     if (a==='roda' || a==='focos') return fx.salvarAntes(`#/c/${c.id}/estado`);
     if (a==='vertarefas') return fx.salvarAntes(`#/c/${c.id}/tarefas`);
@@ -1170,9 +1172,11 @@ function editarRoteiro(r, chave){
       <div class="grid" style="grid-template-columns:1fr 90px;gap:8px"><div><label>Título</label><input data-f="titulo" value="${esc(e.titulo)}"></div><div><label>Minutos</label><input type="number" data-f="minutos" value="${esc(e.minutos)}"></div></div>
       <label>O que fazer</label><textarea data-f="descricao" style="min-height:60px">${esc(e.descricao)}</textarea>
       <label>Perguntas de apoio (uma por linha)</label><textarea data-f="perguntas" style="min-height:60px">${esc((e.perguntas||[]).join('\n'))}</textarea>
+      <input type="hidden" data-f="itens" value="${esc(JSON.stringify((e.acoes||[]).filter(a=>a.startsWith('item:'))))}">
+      ${(e.acoes||[]).some(a=>a.startsWith('item:'))?'<div class="small muted" style="margin-top:6px">📖 Esta etapa tem um atalho para uma ferramenta da Biblioteca.</div>':''}
       <label>Atalhos</label><div class="linha small">${Object.entries(ACOES_ROT).map(([k,v])=>`<label class="check" style="margin:0"><input type="checkbox" data-ac="${k}" ${(e.acoes||[]).includes(k)?'checked':''}> ${v}</label>`).join('')}</div></div>`).join('');
   };
-  const ler = (el) => { etapas = $$('#etps [data-i]', el).map(d => ({ titulo: $('[data-f=titulo]',d).value, minutos: Number($('[data-f=minutos]',d).value||0), descricao: $('[data-f=descricao]',d).value, perguntas: $('[data-f=perguntas]',d).value.split('\n').map(s=>s.trim()).filter(Boolean), acoes: $$('[data-ac]:checked',d).map(x=>x.dataset.ac) })); };
+  const ler = (el) => { etapas = $$('#etps [data-i]', el).map(d => ({ titulo: $('[data-f=titulo]',d).value, minutos: Number($('[data-f=minutos]',d).value||0), descricao: $('[data-f=descricao]',d).value, perguntas: $('[data-f=perguntas]',d).value.split('\n').map(s=>s.trim()).filter(Boolean), acoes: [...$$('[data-ac]:checked',d).map(x=>x.dataset.ac), ...JSON.parse($('[data-f=itens]',d)?.value||'[]')] })); };
   modal(`<h2>Roteiro · ${esc(ROT_NOMES[chave] || ('Sessão '+chave.replace('s','')))}</h2>
     <label>Título</label><input id="rtT" value="${esc(r.titulo)}"><label>Objetivo</label><textarea id="rtO" style="min-height:60px">${esc(r.objetivo)}</textarea><label>Dica para o coach</label><textarea id="rtD" style="min-height:50px">${esc(r.dica)}</textarea>
     <h3 class="secao">Etapas</h3><div id="etps"></div><button class="btn sec mini" id="addEt">+ Etapa</button>
