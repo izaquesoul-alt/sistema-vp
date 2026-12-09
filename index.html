@@ -697,11 +697,12 @@ async function abaEstado(el, c){
       return `<div class="card foco" style="border-left-color:${corDa(f.area)}" data-id="${f.id}">
         <div class="small" style="color:${corDa(f.area)};font-weight:700">${grupoDa(f.area)}</div><h3 style="font-size:17px">${AREAS[f.area]} <span class="muted" style="font-weight:400">· início ${inicial?.notas?.[f.area] ?? '–'}${hist.length?` → agora ${hist.at(-1).nota ?? '–'}`:''}</span></h3>
         <label>Situação atual</label><textarea data-k="situacao_atual">${esc(f.situacao_atual)}</textarea>
-        <label>Meta para o processo</label><textarea data-k="meta">${esc(f.meta)}</textarea>
+        <label>Meta / estado desejado</label><textarea data-k="meta">${esc(f.meta)}</textarea>
+        <div class="grid" style="grid-template-columns:1fr 140px;gap:8px"><div><label>Como saberá que chegou</label><input data-k="indicador" value="${esc(f.indicador)}"></div><div><label>Prazo</label><input type="date" data-k="prazo" value="${esc(f.prazo)}"></div></div>
         <button class="btn sec mini salvarFoco" style="margin-top:8px">Salvar</button>
         <div style="margin-top:12px"><b class="small">Progresso por sessão</b>${hist.length? hist.map(p=>`<div class="small" style="padding:6px 0;border-bottom:1px dashed var(--linha)"><b>Sessão ${p.sessoes?.numero}</b> · nota ${p.nota ?? '–'}${p.registro?`<br>${esc(p.registro)}`:''}</div>`).join('') : '<div class="small muted">O progresso aparece aqui conforme as sessões forem registradas.</div>'}</div>
       </div>`; }).join('') : '<div class="muted small">Nenhuma área selecionada ainda.</div>';
-    $$('.salvarFoco', el).forEach(b => b.onclick = async () => { const card=b.closest('.foco'); const upd={}; $$('[data-k]',card).forEach(t=>upd[t.dataset.k]=t.value); const { error } = await sb.from('areas_foco').update(upd).eq('id', card.dataset.id); error?erro(error):toast('Área salva.'); });
+    $$('.salvarFoco', el).forEach(b => b.onclick = async () => { const card=b.closest('.foco'); const upd={}; $$('[data-k]',card).forEach(t=>upd[t.dataset.k]=t.value||null); const { error } = await sb.from('areas_foco').update(upd).eq('id', card.dataset.id); error?erro(error):toast('Área salva.'); });
   };
   desenhar(); listaSel(); renderFocos();
   if (editando) formNotas({}); else resumoLado();
@@ -756,20 +757,82 @@ function formTarefa(c, sessaoId, onSalvo){
   });
 }
 
+
+let _roteirosCache = null;
+async function carregarRoteiros(force=false){
+  if (_roteirosCache && !force) return _roteirosCache;
+  const { data } = await sb.from('roteiros').select('*').order('ordem');
+  const m = {}; (data||[]).forEach(r => { if (!m[r.chave] || r.coach_id) m[r.chave] = r; }); // o do coach tem prioridade sobre o modelo
+  _roteirosCache = m; return m;
+}
+async function roteiroPara(numero, total){
+  const m = await carregarRoteiros();
+  if (m['s'+numero]) return m['s'+numero];
+  if (numero === total && m.encerramento) return m.encerramento;
+  if (numero >= 3 && m.acompanhamento) return m.acompanhamento;
+  return null;
+}
+const ACOES_ROT = { cadastro:'📋 Abrir cadastro', roda:'🎯 Abrir Roda VP', focos:'🎯 Áreas prioritárias', vertarefas:'📝 Ver anotações do coachee', tarefas:'➕ Criar tarefa', foto:'📷 Tirar foto', agendar:'📅 Agendar próxima', planejamento:'🧭 Ir ao planejamento', encerramento:'🏁 Abrir encerramento', biblioteca:'📚 Abrir Biblioteca' };
+function renderRoteiro(box, rot, s, c, fx){
+  if (!rot) { box.innerHTML = `<div class="card small muted" style="margin-bottom:14px">Sem roteiro para esta sessão. Você pode criar um em Biblioteca › Roteiros.</div>`; return; }
+  const chk = s.roteiro_check || {}; const et = rot.etapas || [];
+  const total = et.reduce((a,e)=>a+(Number(e.minutos)||0),0);
+  const feitas = () => et.filter((_,i)=>chk[i]).length;
+  box.innerHTML = `<details class="card" style="margin-bottom:14px;border-left:5px solid var(--azul)" ${s.status==='finalizada'?'':'open'}>
+    <summary style="cursor:pointer;list-style:none"><div class="linha espaco"><div><div class="small muted">Roteiro sugerido · ${total} min</div><h3 style="margin:2px 0 0;font-size:17px">${esc(rot.titulo)}</h3></div><span class="chip az" id="rotProg">${feitas()} de ${et.length} etapas</span></div></summary>
+    ${rot.objetivo?`<p class="small" style="margin:10px 0 4px"><b>Objetivo:</b> ${esc(rot.objetivo)}</p>`:''}
+    ${rot.dica?`<div class="info-box small" style="margin:8px 0">💡 ${esc(rot.dica)}</div>`:''}
+    ${et.map((e,i)=>`<div style="padding:10px 0;border-top:1px dashed var(--linha)">
+      <label class="check" style="margin:0;font-weight:600"><input type="checkbox" data-i="${i}" ${chk[i]?'checked':''}> ${i+1}. ${esc(e.titulo)} <span class="muted" style="font-weight:400">· ${e.minutos||0} min</span></label>
+      <div class="small" style="margin:4px 0 0 24px">${esc(e.descricao||'')}</div>
+      ${(e.perguntas||[]).length?`<ul class="small" style="margin:6px 0 0 24px;color:var(--tinta2)">${e.perguntas.map(q=>`<li><i>${esc(q)}</i></li>`).join('')}</ul>`:''}
+      ${(e.acoes||[]).length?`<div class="linha" style="margin:8px 0 0 24px">${e.acoes.filter(a=>ACOES_ROT[a]).map(a=>`<button class="btn sec mini" data-acao="${a}">${ACOES_ROT[a]}</button>`).join('')}</div>`:''}
+    </div>`).join('')}
+    <p class="small muted" style="margin:8px 0 0">As etapas marcadas ficam salvas. Para mudar o roteiro, vá em Biblioteca › Roteiros.</p></details>`;
+  $$('input[data-i]', box).forEach(cb => cb.onchange = async () => { chk[cb.dataset.i] = cb.checked; s.roteiro_check = chk; $('#rotProg',box).textContent = `${feitas()} de ${et.length} etapas`; await sb.from('sessoes').update({ roteiro_check: chk }).eq('id', s.id); });
+  $$('[data-acao]', box).forEach(b => b.onclick = (ev) => { ev.preventDefault(); const a = b.dataset.acao;
+    if (a==='cadastro') return fx.salvarAntes(`#/c/${c.id}/cadastro`);
+    if (a==='roda' || a==='focos') return fx.salvarAntes(`#/c/${c.id}/estado`);
+    if (a==='vertarefas') return fx.salvarAntes(`#/c/${c.id}/tarefas`);
+    if (a==='encerramento') return fx.salvarAntes(`#/c/${c.id}/encerramento`);
+    if (a==='biblioteca') return fx.salvarAntes(`#/biblioteca/ferramenta`);
+    if (a==='tarefas') return fx.tarefa(); if (a==='foto') return fx.foto(); if (a==='agendar') return fx.agendar(); if (a==='planejamento') return fx.plano(); });
+}
+function planoHTML(focos, tars){
+  if (!focos.length) return `<div class="card" id="planoBox" style="margin-top:14px"><h3>🧭 Planejamento estratégico</h3><p class="small muted">Defina primeiro as 3 áreas prioritárias na aba Estado Atual.</p></div>`;
+  return `<div class="card" id="planoBox" style="margin-top:14px"><h3>🧭 Planejamento estratégico</h3><p class="small muted">Do estado atual ao estado desejado, para cada área prioritária. O coachee vê a meta, o prazo e as ações depois que a sessão for finalizada.</p>
+    <div class="grid g3">${focos.map(f=>{ const acs = tars.filter(t=>t.area===f.area); return `<div class="plano card" style="padding:12px;border-left:5px solid ${corDa(f.area)}" data-id="${f.id}" data-area="${f.area}">
+      <div class="small" style="font-weight:700;color:${corDa(f.area)}">${AREAS[f.area]}</div>
+      ${f.situacao_atual?`<div class="small muted" style="margin-top:4px"><b>Hoje:</b> ${esc(f.situacao_atual)}</div>`:''}
+      <label>Estado desejado / meta</label><textarea data-k="meta" placeholder="Como esta área estará ao fim do processo?">${esc(f.meta)}</textarea>
+      <label>Como vou saber que cheguei?</label><input data-k="indicador" value="${esc(f.indicador)}" placeholder="Sinal concreto, número, comportamento">
+      <label>Prazo</label><input type="date" data-k="prazo" value="${esc(f.prazo)}">
+      <label>O que ajuda (recursos, forças)</label><textarea data-k="recursos" style="min-height:60px">${esc(f.recursos)}</textarea>
+      <label>O que atrapalha (obstáculos, crenças)</label><textarea data-k="obstaculos" style="min-height:60px">${esc(f.obstaculos)}</textarea>
+      <label>Primeiras ações (viram tarefas)</label>
+      ${acs.map(a=>`<div class="small" style="padding:3px 0">✓ ${esc(a.titulo)}${a.prazo?` · ${fmtData(a.prazo)}`:''}</div>`).join('')}
+      <div class="grid" style="grid-template-columns:1fr 130px;gap:6px;margin-top:4px"><input class="acTxt" placeholder="Ex.: caminhar 30 min 3x por semana"><input class="acData" type="date"></div>
+      <button class="btn sec mini addAcao" style="margin-top:6px">+ Adicionar ação</button>
+    </div>`; }).join('')}</div></div>`;
+}
+
 async function editorSessao(el, c, sid){
   const [{ data: s, error }, { data: nota }, { data: focos }, { data: prog }, { data: tars }] = await Promise.all([
     sb.from('sessoes').select('*').eq('id', sid).single(),
     sb.from('sessao_notas').select('notas').eq('sessao_id', sid).maybeSingle(),
-    sb.from('areas_foco').select('area').eq('coachee_id', c.id).order('ordem'),
+    sb.from('areas_foco').select('*').eq('coachee_id', c.id).order('ordem'),
     sb.from('progresso_area').select('*').eq('sessao_id', sid),
     sb.from('tarefas').select('*, biblioteca(titulo,tipo)').eq('sessao_id', sid).order('created_at'),
   ]);
   if (error) throw error;
   const fin = s.status==='finalizada';
+  const rot = await roteiroPara(s.numero, c.total_sessoes);
+  const mostrarPlano = s.numero===2 || (rot?.etapas||[]).some(e=>(e.acoes||[]).includes('planejamento'));
   let fotoUrl = null; if (s.foto_path) { const { data } = await sb.storage.from('fotos').createSignedUrl(s.foto_path, 3600); fotoUrl = data?.signedUrl; }
   const pg = a => (prog||[]).find(p=>p.area===a) || {};
   el.innerHTML = `<a class="small muted" href="#/c/${c.id}/sessoes">← Sessões</a>
   <div class="linha espaco" style="margin:6px 0 14px"><h2 style="margin:0">Sessão ${s.numero} de ${c.total_sessoes}</h2>${fin?'<span class="chip ok">Finalizada</span>':'<span class="chip aviso">Aberta: o coachee não vê até finalizar</span>'}</div>
+  <div id="roteiroBox"></div>
   <div class="grid g2">
     <div class="card"><label>Data</label><input type="date" id="sd" value="${esc(s.data)}">
       <label>Resumo da sessão <span class="muted">(o coachee vê depois de finalizada)</span></label><textarea id="sr" style="min-height:140px">${esc(s.resumo)}</textarea>
@@ -780,6 +843,7 @@ async function editorSessao(el, c, sid){
   </div>
   <div class="card" style="margin-top:14px"><h3>Progresso nas áreas prioritárias</h3>
     ${(focos||[]).length? `<div class="grid g3">${focos.map(f=>`<div data-area="${f.area}" class="prog"><div class="small" style="font-weight:700;color:${corDa(f.area)}">${AREAS[f.area]}</div><label>Nota hoje (0–10)</label><input type="number" min="0" max="10" data-k="nota" value="${esc(pg(f.area).nota)}"><label>O que avançou / o que foi trabalhado</label><textarea data-k="registro">${esc(pg(f.area).registro)}</textarea></div>`).join('')}</div>` : `<p class="small muted">Defina as 3 áreas prioritárias na aba Estado Atual.</p>`}</div>
+  ${mostrarPlano ? planoHTML(focos||[], tars||[]) : ''}
   <div class="card" style="margin-top:14px"><div class="linha espaco"><h3 style="margin:0">Tarefas desta sessão</h3><button class="btn sec mini" id="novaT">+ Tarefa / indicação</button></div>
     <div id="tars" style="margin-top:8px">${(tars||[]).length? tars.map(t=>`<div class="linha espaco small" style="padding:7px 0;border-bottom:1px dashed var(--linha)"><span><b>${esc(t.titulo)}</b>${t.biblioteca?` <span class="chip">${t.biblioteca.tipo}</span>`:''}${t.prazo?` · até ${fmtData(t.prazo)}`:''}</span><button class="btn perigo mini" data-del="${t.id}">Remover</button></div>`).join('') : '<div class="small muted">Nenhuma tarefa ainda.</div>'}</div></div>
   <div class="linha" style="margin-top:18px"><button class="btn sec" id="salvarS">Salvar rascunho</button>${fin?'<button class="btn sec" id="reabrir">Reabrir para correção</button>':'<button class="btn verde" id="finalizar">Finalizar e salvar sessão ✓</button>'}<button class="btn sec" id="pedirAba">Pedir ajuda ao Abacuque</button></div>`;
@@ -789,7 +853,18 @@ async function editorSessao(el, c, sid){
     const nt = await sb.from('sessao_notas').upsert({ sessao_id: sid, notas: $('#sn',el).value, updated_at: new Date().toISOString() }); if (nt.error) throw nt.error;
     const rows = $$('.prog', el).map(d => ({ coachee_id: c.id, sessao_id: sid, area: d.dataset.area, nota: $('[data-k=nota]',d).value===''?null:Math.max(0,Math.min(10,Number($('[data-k=nota]',d).value))), registro: $('[data-k=registro]',d).value })).filter(r=>r.nota!=null || r.registro);
     if (rows.length) { const p = await sb.from('progresso_area').upsert(rows, { onConflict:'sessao_id,area' }); if (p.error) throw p.error; }
+    for (const d of $$('.plano', el)) { const upd={}; $$('[data-k]',d).forEach(i=>upd[i.dataset.k]=i.value||null); const r = await sb.from('areas_foco').update(upd).eq('id', d.dataset.id); if (r.error) throw r.error; }
   };
+  renderRoteiro($('#roteiroBox',el), rot, s, c, {
+    salvarAntes: async (hash) => { try { await salvar(); } catch(x){ erro(x); return; } location.hash = hash; },
+    tarefa: () => $('#novaT',el).click(), foto: () => $('#foto',el).click(), agendar: () => formAgendar(c, null),
+    plano: () => $('#planoBox',el)?.scrollIntoView({behavior:'smooth'}),
+  });
+  $$('.addAcao', el).forEach(b => b.onclick = async () => {
+    const box = b.closest('.plano'); const titulo = $('.acTxt',box).value.trim(); if (!titulo) return toast('Escreva a ação.');
+    try { await salvar(); } catch(x){ return erro(x); }
+    const { error } = await sb.from('tarefas').insert({ coachee_id:c.id, sessao_id:sid, titulo, area: box.dataset.area, prazo: $('.acData',box).value || null, instrucoes: 'Ação do planejamento estratégico ('+AREAS[box.dataset.area]+').' });
+    if (error) return erro(error); toast('Ação criada como tarefa.'); render(); });
   $('#salvarS',el).onclick = async () => { try { await salvar(); toast('Rascunho salvo.'); } catch(x){ erro(x); } };
   $('#finalizar',el)?.addEventListener('click', async () => { if (!confirm('Finalizar e salvar a sessão? O resumo, as tarefas e o progresso ficam visíveis para o coachee.')) return; try { await salvar(); const { error } = await sb.from('sessoes').update({ status:'finalizada', finalizada_em: new Date().toISOString() }).eq('id', sid); if (error) throw error;
       avisar('sessao_finalizada', { sessao_id: sid });
@@ -881,10 +956,11 @@ function ondeHTML(i, cls='small'){
   return `<div class="${cls}"><b>${i.tipo==='filme'?'Onde assistir':'Onde encontrar'}:</b> ${esc(i.onde_encontrar||'')}${i.tipo==='filme'&&i.onde_atualizado?` <span class="muted">(consultado em ${fmtData(i.onde_atualizado)}; os catálogos mudam)</span>`:''}<br>${linksOnde(i)}</div>`;
 }
 async function coachBiblioteca(m, tipo){
+  if (tipo==='roteiros') return coachRoteiros(m);
   const { data: itens, error } = await sb.from('biblioteca').select('*').eq('tipo', tipo).order('categoria').order('titulo'); if (error) throw error;
   const cats = [...new Set(itens.map(i=>i.categoria).filter(Boolean))].sort();
   m.innerHTML = `<div class="linha espaco"><h1>Biblioteca</h1><button class="btn" id="novo">+ Adicionar ${tipo==='ferramenta'?'ferramenta':tipo}</button></div>
-  <nav class="abas">${Object.entries(TIPOS).map(([k,v])=>`<a href="#/biblioteca/${k}" class="${k===tipo?'ativo':''}">${v}</a>`).join('')}</nav>
+  <nav class="abas">${Object.entries(TIPOS).map(([k,v])=>`<a href="#/biblioteca/${k}" class="${k===tipo?'ativo':''}">${v}</a>`).join('')}<a href="#/biblioteca/roteiros">Roteiros das sessões</a></nav>
   <div class="linha" style="margin-bottom:14px"><input id="q" placeholder="Buscar por título, autor, tema ou dor…" style="flex:1;min-width:200px"><select id="fc" style="width:auto"><option value="">Todas as categorias</option>${cats.map(c=>`<option>${esc(c)}</option>`).join('')}</select><select id="fa" style="width:auto"><option value="">Todas as áreas</option>${ORDEM.map(a=>`<option value="${a}">${AREAS[a]}</option>`).join('')}</select></div>
   <div id="lista" class="grid g2"></div>`;
   const pintar = () => { const q=$('#q').value.toLowerCase(), fc=$('#fc').value, fa=$('#fa').value;
@@ -902,6 +978,48 @@ async function coachBiblioteca(m, tipo){
   $('#q').oninput = pintar; $('#fc').onchange = pintar; $('#fa').onchange = pintar; pintar();
   $('#novo').onclick = () => formItem(tipo, null);
 }
+
+const ROT_NOMES = { s1:'Sessão 1', s2:'Sessão 2', acompanhamento:'Sessões de acompanhamento (3ª em diante)', encerramento:'Sessão final' };
+async function coachRoteiros(m){
+  const mapa = await carregarRoteiros(true);
+  const chaves = Object.keys(mapa).sort((a,b)=>(mapa[a].ordem||99)-(mapa[b].ordem||99));
+  m.innerHTML = `<div class="linha espaco"><h1>Biblioteca</h1><button class="btn" id="novoRot">+ Roteiro para uma sessão específica</button></div>
+  <nav class="abas">${Object.entries(TIPOS).map(([k,v])=>`<a href="#/biblioteca/${k}">${v}</a>`).join('')}<a href="#/biblioteca/roteiros" class="ativo">Roteiros das sessões</a></nav>
+  <p class="small muted">O roteiro aparece no topo da sessão correspondente, com checklist, tempo de cada etapa, perguntas de apoio e atalhos. A sessão 1 e a 2 têm roteiro próprio. Da 3ª em diante vale o de acompanhamento, e a última sessão usa o roteiro final. Você pode criar um roteiro específico para qualquer número de sessão.</p>
+  <div class="grid g2">${chaves.map(k=>{ const r=mapa[k]; const tot=(r.etapas||[]).reduce((a,e)=>a+(Number(e.minutos)||0),0);
+    return `<div class="card"><div class="small muted">${esc(ROT_NOMES[k] || ('Sessão '+k.replace('s','')))} · ${(r.etapas||[]).length} etapas · ${tot} min ${r.coach_id?'<span class="chip ok">personalizado</span>':'<span class="chip">modelo SVP</span>'}</div><h3 style="margin-top:6px">${esc(r.titulo)}</h3><p class="small">${esc(r.objetivo||'')}</p><button class="btn sec mini" data-ed="${k}">Editar</button></div>`; }).join('')}</div>`;
+  $$('[data-ed]', m).forEach(b => b.onclick = () => editarRoteiro(mapa[b.dataset.ed], b.dataset.ed));
+  $('#novoRot', m).onclick = () => { const n = prompt('Para qual número de sessão? (ex.: 3, 6, 12)'); if (!n || !/^\d+$/.test(n)) return; editarRoteiro({ titulo:`Sessão ${n}`, objetivo:'', dica:'', etapas:[{titulo:'',minutos:10,descricao:'',perguntas:[],acoes:[]}] }, 's'+n); };
+}
+function editarRoteiro(r, chave){
+  let etapas = JSON.parse(JSON.stringify(r.etapas||[]));
+  const pintar = (el) => {
+    $('#etps', el).innerHTML = etapas.map((e,i)=>`<div class="card" style="padding:12px;margin-bottom:8px" data-i="${i}">
+      <div class="linha espaco"><b class="small">Etapa ${i+1}</b><span class="linha"><button class="btn sec mini" data-up="${i}">↑</button><button class="btn sec mini" data-dn="${i}">↓</button><button class="btn perigo mini" data-rm="${i}">Remover</button></span></div>
+      <div class="grid" style="grid-template-columns:1fr 90px;gap:8px"><div><label>Título</label><input data-f="titulo" value="${esc(e.titulo)}"></div><div><label>Minutos</label><input type="number" data-f="minutos" value="${esc(e.minutos)}"></div></div>
+      <label>O que fazer</label><textarea data-f="descricao" style="min-height:60px">${esc(e.descricao)}</textarea>
+      <label>Perguntas de apoio (uma por linha)</label><textarea data-f="perguntas" style="min-height:60px">${esc((e.perguntas||[]).join('\n'))}</textarea>
+      <label>Atalhos</label><div class="linha small">${Object.entries(ACOES_ROT).map(([k,v])=>`<label class="check" style="margin:0"><input type="checkbox" data-ac="${k}" ${(e.acoes||[]).includes(k)?'checked':''}> ${v}</label>`).join('')}</div></div>`).join('');
+  };
+  const ler = (el) => { etapas = $$('#etps [data-i]', el).map(d => ({ titulo: $('[data-f=titulo]',d).value, minutos: Number($('[data-f=minutos]',d).value||0), descricao: $('[data-f=descricao]',d).value, perguntas: $('[data-f=perguntas]',d).value.split('\n').map(s=>s.trim()).filter(Boolean), acoes: $$('[data-ac]:checked',d).map(x=>x.dataset.ac) })); };
+  modal(`<h2>Roteiro · ${esc(ROT_NOMES[chave] || ('Sessão '+chave.replace('s','')))}</h2>
+    <label>Título</label><input id="rtT" value="${esc(r.titulo)}"><label>Objetivo</label><textarea id="rtO" style="min-height:60px">${esc(r.objetivo)}</textarea><label>Dica para o coach</label><textarea id="rtD" style="min-height:50px">${esc(r.dica)}</textarea>
+    <h3 class="secao">Etapas</h3><div id="etps"></div><button class="btn sec mini" id="addEt">+ Etapa</button>
+    <br><br><div class="linha"><button class="btn verde" id="rtOk">Salvar roteiro</button><button class="btn sec" data-fechar>Cancelar</button>${r.coach_id?'<button class="btn perigo" id="rtReset" style="margin-left:auto">Voltar ao modelo SVP</button>':''}</div>`, (el, fechar) => {
+    pintar(el);
+    el.addEventListener('click', e => { const b=e.target; if(!b.dataset) return;
+      if (b.dataset.rm!==undefined){ ler(el); etapas.splice(+b.dataset.rm,1); pintar(el); }
+      if (b.dataset.up!==undefined){ ler(el); const i=+b.dataset.up; if(i>0){ [etapas[i-1],etapas[i]]=[etapas[i],etapas[i-1]]; pintar(el);} }
+      if (b.dataset.dn!==undefined){ ler(el); const i=+b.dataset.dn; if(i<etapas.length-1){ [etapas[i+1],etapas[i]]=[etapas[i],etapas[i+1]]; pintar(el);} } });
+    $('#addEt',el).onclick = () => { ler(el); etapas.push({titulo:'',minutos:10,descricao:'',perguntas:[],acoes:[]}); pintar(el); };
+    $('#rtOk',el).onclick = async () => { ler(el);
+      const d = { coach_id: S.user.id, chave, titulo: $('#rtT',el).value || 'Roteiro', objetivo: $('#rtO',el).value, dica: $('#rtD',el).value, etapas, ordem: r.ordem ?? (chave.startsWith('s')?Number(chave.slice(1)):50) };
+      const r2 = r.coach_id ? await sb.from('roteiros').update(d).eq('id', r.id) : await sb.from('roteiros').insert(d);
+      if (r2.error) return erro(r2.error); fechar(); toast('Roteiro salvo.'); _roteirosCache=null; render(); };
+    $('#rtReset',el)?.addEventListener('click', async () => { if(!confirm('Apagar sua versão e voltar ao roteiro modelo do SVP?')) return; await sb.from('roteiros').delete().eq('id', r.id); fechar(); _roteirosCache=null; render(); });
+  });
+}
+
 function formItem(tipo, i){
   i = i || { tipo, areas:[], ativo:true };
   const ferr = tipo==='ferramenta';
@@ -972,7 +1090,7 @@ async function rotasCoachee(r){
 async function ceInicio(m, me){
   const [{ data: rodas }, { data: focos }, { data: sess }, { data: prog }, { data: tar }] = await Promise.all([
     sb.from('rodas').select('*').eq('coachee_id', me.id).order('created_at'),
-    sb.from('areas_foco').select('area,meta').eq('coachee_id', me.id).order('ordem'),
+    sb.from('areas_foco').select('area,meta,indicador,prazo').eq('coachee_id', me.id).order('ordem'),
     sb.from('sessoes').select('numero,data,resumo').eq('coachee_id', me.id).order('numero', { ascending:false }),
     sb.from('progresso_area').select('area,nota,sessoes(numero)').eq('coachee_id', me.id),
     sb.from('tarefas').select('status').eq('coachee_id', me.id),
@@ -992,7 +1110,7 @@ async function ceInicio(m, me){
     <div class="card"><div class="small muted">Dúvida sobre uma ferramenta?</div><a href="#/aplicar" class="small">Veja o passo a passo em Como aplicar →</a><br><a href="#/abacuque" class="small">ou pergunte ao Abacuque →</a></div>
   </div>
   ${ult?`<div class="card"><h2>Sua Roda VP</h2><div class="roda-wrap"><div class="roda">${rodaSVG(ult.notas,{selecionadas:(focos||[]).map(f=>f.area), comparar: ini!==ult? ini.notas : null})}</div>
-    <div><h3>Suas 3 áreas de foco</h3>${(focos||[]).length? focos.map(f=>{ const h=(prog||[]).filter(p=>p.area===f.area && p.nota!=null).sort((a,b)=>(a.sessoes?.numero||0)-(b.sessoes?.numero||0)); return `<div class="card foco" style="border-left-color:${corDa(f.area)};padding:12px;margin-bottom:10px"><b>${AREAS[f.area]}</b><div class="small muted">Início: ${ini?.notas?.[f.area] ?? '–'}${h.length?` · Agora: <b style="color:var(--tinta)">${h.at(-1).nota}</b>`:''}</div>${f.meta?`<div class="small" style="margin-top:4px"><b>Meta:</b> ${esc(f.meta)}</div>`:''}</div>`; }).join('') : '<p class="small muted">Seu coach vai definir as áreas de foco com você.</p>'}
+    <div><h3>Suas 3 áreas de foco</h3>${(focos||[]).length? focos.map(f=>{ const h=(prog||[]).filter(p=>p.area===f.area && p.nota!=null).sort((a,b)=>(a.sessoes?.numero||0)-(b.sessoes?.numero||0)); return `<div class="card foco" style="border-left-color:${corDa(f.area)};padding:12px;margin-bottom:10px"><b>${AREAS[f.area]}</b><div class="small muted">Início: ${ini?.notas?.[f.area] ?? '–'}${h.length?` · Agora: <b style="color:var(--tinta)">${h.at(-1).nota}</b>`:''}</div>${f.meta?`<div class="small" style="margin-top:4px"><b>Meta:</b> ${esc(f.meta)}</div>`:''}${f.indicador?`<div class="small"><b>Como vou saber:</b> ${esc(f.indicador)}</div>`:''}${f.prazo?`<div class="small"><b>Prazo:</b> ${fmtData(f.prazo)}</div>`:''}</div>`; }).join('') : '<p class="small muted">Seu coach vai definir as áreas de foco com você.</p>'}
     ${ini!==ult?'<p class="small muted">Linha tracejada = como você começou.</p>':''}</div></div></div>`:''}
   <div class="card" style="margin-top:16px"><h2>Suas sessões</h2>${(sess||[]).length? sess.map(s=>`<div style="padding:10px 0;border-bottom:1px solid var(--linha)"><b>Sessão ${s.numero}</b> <span class="small muted">· ${fmtData(s.data)}</span>${s.resumo?`<div class="small" style="white-space:pre-wrap;margin-top:4px">${esc(s.resumo)}</div>`:''}</div>`).join('') : '<p class="small muted">Os resumos das sessões aparecem aqui depois de cada encontro.</p>'}</div>`;
   $('#icsCe', m)?.addEventListener('click', () => baixarICS(pa, 'Sessão de coaching', 'Sessão do meu processo de coaching. SVP: '+APP_URL()));
