@@ -94,6 +94,9 @@ input:focus,select:focus,textarea:focus{outline:2px solid #93c5fd;border-color:#
 .chat textarea{min-height:46px;height:46px}
 .bib-item{display:flex;flex-direction:column;gap:6px}
 .bib-item .tit{font-weight:700}
+.capa-livro{display:block;width:88px;aspect-ratio:2/3;object-fit:cover;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.18);flex:none;background:#eee}
+.capa-livro.gde{width:130px}
+.pags{font-size:12px;font-weight:600;color:var(--aviso,#b7791f)}
 .fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .fotos figure{margin:0}.fotos img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:12px;background:#eee}
 .fotos figcaption{font-size:12px;color:var(--tinta3);margin-top:4px;text-align:center}
@@ -1396,10 +1399,13 @@ async function ceMensagem(m, me, voltarParam){
 /* ---------- Biblioteca ---------- */
 const TIPOS = { ferramenta:'Ferramentas', livro:'Livros', filme:'Filmes' };
 const AMAZON_TAG = 'terradopropos-20';
+const linkAmazon = i => `https://www.amazon.com.br/s?k=${encodeURIComponent(i.isbn || (i.titulo + (i.autor ? ' ' + i.autor : '')))}&i=stripbooks&tag=${AMAZON_TAG}`;
+const capaLivro = (i, cls='') => i.tipo==='livro' && i.capa ? `<a href="${linkAmazon(i)}" target="_blank" rel="noopener sponsored"><img class="capa-livro ${cls}" src="${esc(i.capa)}" alt="Capa do livro ${esc(i.titulo)}" loading="lazy"></a>` : '';
+const pagsLivro = i => i.tipo==='livro' && i.paginas ? `<span class="pags">📖 ${i.paginas} páginas</span>` : '';
 function linksOnde(i){
   const q = encodeURIComponent(i.titulo + (i.tipo==='livro' && i.autor ? ' ' + i.autor : ''));
   if (i.tipo==='filme') return `<a target="_blank" rel="noopener" href="https://www.justwatch.com/br/busca?q=${encodeURIComponent(i.titulo)}">Ver disponibilidade atualizada ↗</a>`;
-  if (i.tipo==='livro') return `<a target="_blank" rel="noopener sponsored" href="https://www.amazon.com.br/s?k=${q}&i=stripbooks&tag=${AMAZON_TAG}">Comprar na Amazon ↗</a> · <a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=bks&q=${q}">Google Livros ↗</a><br><span class="muted" style="font-size:11px">Como associado da Amazon, ganho com compras qualificadas.</span>`;
+  if (i.tipo==='livro') return `<a target="_blank" rel="noopener sponsored" href="${linkAmazon(i)}">Comprar na Amazon ↗</a> · <a target="_blank" rel="noopener" href="https://www.google.com/search?tbm=bks&q=${q}">Google Livros ↗</a><br><span class="muted" style="font-size:11px">Como associado da Amazon, ganho com compras qualificadas.</span>`;
   return '';
 }
 function ondeHTML(i, cls='small'){
@@ -1417,7 +1423,7 @@ async function coachBiblioteca(m, tipo){
   const pintar = () => { const q=$('#q').value.toLowerCase(), fc=$('#fc').value, fa=$('#fa').value;
     const l = itens.filter(i => (!fc||i.categoria===fc) && (!fa||(i.areas||[]).includes(fa)) && (!q || [i.titulo,i.autor,i.categoria,i.resumo,i.dores,i.objetivo].join(' ').toLowerCase().includes(q)));
     $('#lista').innerHTML = l.length ? l.map(i=>`<div class="card bib-item ${i.ativo?'':'muted'}"><div class="linha espaco"><span class="tit">${esc(i.titulo)}</span>${i.categoria?`<span class="chip">${esc(i.categoria)}</span>`:''}</div>
-      ${i.autor||i.ano?`<div class="small muted">${esc(i.autor||'')}${i.ano?` · ${i.ano}`:''}</div>`:''}
+      ${i.tipo==='livro' && i.capa ? `<div class="linha" style="align-items:flex-start;gap:12px">${capaLivro(i)}<div><div class="small muted">${esc(i.autor||'')}${i.ano?` · ${i.ano}`:''}</div>${pagsLivro(i)}</div></div>` : i.autor||i.ano?`<div class="small muted">${esc(i.autor||'')}${i.ano?` · ${i.ano}`:''}</div>${pagsLivro(i)}`:''}
       ${i.resumo?`<div class="small">${esc(i.resumo)}</div>`:''}
       ${i.dores?`<div class="small"><b>Dores que trabalha:</b> ${esc(i.dores)}</div>`:''}
       ${ondeHTML(i)}
@@ -1483,13 +1489,14 @@ function formItem(tipo, i){
     <label>Dores que ${ferr?'trabalha':'ajuda a resolver'}</label><textarea id="dores">${esc(i.dores)}</textarea>
     ${ferr?`<label>Objetivo</label><textarea id="objetivo">${esc(i.objetivo)}</textarea><label>Quando usar</label><textarea id="quando_usar">${esc(i.quando_usar)}</textarea>`:''}
     <label>${ferr?'Passo a passo de aplicação (o coachee vê em "Como aplicar")':'Como aproveitar / o que observar (o coachee vê em "Como aplicar")'}</label><textarea id="passo_a_passo" style="min-height:160px" placeholder="1. …\n2. …\n3. …">${esc(i.passo_a_passo)}</textarea>
+    ${tipo==='livro'?`<div class="grid g3"><div><label>Páginas</label><input id="paginas" type="number" value="${esc(i.paginas)}"></div><div><label>ISBN (edição brasileira)</label><input id="isbn" value="${esc(i.isbn)}" placeholder="978…"></div><div><label>Link da imagem da capa</label><input id="capa" value="${esc(i.capa)}" placeholder="https://…"></div></div><p class="small muted" style="margin-top:4px">Com o ISBN, o botão da Amazon abre exatamente esta edição, com o seu código de associado.</p>`:''}
     ${ferr?'':`<label>${tipo==='filme'?'Onde assistir (streaming, aluguel, grátis)':'Onde encontrar'}</label><textarea id="onde_encontrar" style="min-height:60px">${esc(i.onde_encontrar)}</textarea>`}
     <label>Áreas da Roda VP</label><div class="grid g3">${ORDEM.map(a=>`<label class="check" style="margin:0"><input type="checkbox" value="${a}" class="ar" ${(i.areas||[]).includes(a)?'checked':''}> <span style="color:${corDa(a)}">●</span> ${AREAS[a]}</label>`).join('')}</div>
     <label class="check" style="margin-top:12px"><input type="checkbox" id="ativo" ${i.ativo?'checked':''}> Ativo (desmarque para arquivar)</label>
     <br><div class="linha"><button class="btn verde" id="ok">Salvar</button><button class="btn sec" data-fechar>Cancelar</button>${i.id?'<button class="btn perigo" id="del" style="margin-left:auto">Excluir</button>':''}</div>`, (el, fechar) => {
     $('#ok',el).onclick = async () => {
       const v = k => $('#'+k,el)?.value ?? null;
-      const d = { tipo, titulo:v('titulo')?.trim(), categoria:v('categoria')||null, autor:v('autor')||null, ano:v('ano')?Number(v('ano')):null, resumo:v('resumo'), dores:v('dores'), objetivo:v('objetivo'), quando_usar:v('quando_usar'), passo_a_passo:v('passo_a_passo'), ...(ferr?{}:{ onde_encontrar:v('onde_encontrar'), onde_atualizado: v('onde_encontrar')!==(i.onde_encontrar??'') ? new Date().toISOString().slice(0,10) : (i.onde_atualizado||null) }), areas:$$('.ar:checked',el).map(x=>x.value), ativo:$('#ativo',el).checked };
+      const d = { tipo, titulo:v('titulo')?.trim(), categoria:v('categoria')||null, autor:v('autor')||null, ano:v('ano')?Number(v('ano')):null, resumo:v('resumo'), dores:v('dores'), objetivo:v('objetivo'), quando_usar:v('quando_usar'), passo_a_passo:v('passo_a_passo'), ...(ferr?{}:{ onde_encontrar:v('onde_encontrar'), onde_atualizado: v('onde_encontrar')!==(i.onde_encontrar??'') ? new Date().toISOString().slice(0,10) : (i.onde_atualizado||null) }), areas:$$('.ar:checked',el).map(x=>x.value), ativo:$('#ativo',el).checked, ...(tipo==='livro'?{ paginas:v('paginas')?Number(v('paginas')):null, isbn:(v('isbn')||'').replace(/[^0-9Xx]/g,'')||null, capa:(v('capa')||'').trim()||null }:{}) };
       if (!d.titulo) return toast('Informe o título.');
       const r = i.id ? await sb.from('biblioteca').update(d).eq('id', i.id) : await sb.from('biblioteca').insert(d);
       if (r.error) return erro(r.error); fechar(); toast('Salvo.'); render();
@@ -1600,7 +1607,7 @@ async function ceAplicar(m, me, itemId){
   const itens = []; (t||[]).forEach(x => { if (x.biblioteca && !itens.find(i=>i.id===x.biblioteca.id)) itens.push(x.biblioteca); });
   const lembrete = `<div class="info-box" style="margin-top:16px">💬 <b>Fale com o seu coach.</b> Se ficou qualquer dúvida, leve para ele: conversar sobre a aplicação é parte importante do seu sucesso e do seu progresso. Nenhuma pergunta é boba.</div>`;
   if (itemId) { const i = itens.find(x=>x.id===itemId); if (!i) { m.innerHTML='<div class="card vazio">Item não encontrado.</div>'; return; }
-    m.innerHTML = `<a href="#/aplicar" class="small muted">← Como aplicar</a><div class="card" style="margin-top:8px"><span class="chip">${i.tipo}</span><h1 style="margin-top:8px">${esc(i.titulo)}</h1>${i.autor?`<div class="muted">${esc(i.autor)}${i.ano?` · ${i.ano}`:''}</div>`:''}
+    m.innerHTML = `<a href="#/aplicar" class="small muted">← Como aplicar</a><div class="card" style="margin-top:8px"><span class="chip">${i.tipo}</span>${i.tipo==='livro'&&i.capa?`<div style="margin-top:12px">${capaLivro(i,'gde')}</div>`:''}<h1 style="margin-top:8px">${esc(i.titulo)}</h1>${i.autor?`<div class="muted">${esc(i.autor)}${i.ano?` · ${i.ano}`:''}</div>`:''}${pagsLivro(i)}
       ${i.objetivo?`<h3 class="secao">Para que serve</h3><div class="passo">${esc(i.objetivo)}</div>`:''}
       ${i.resumo?`<h3 class="secao">${i.tipo==='ferramenta'?'O que é':'Sobre'}</h3><div class="passo">${esc(i.resumo)}</div>`:''}
       ${i.tipo!=='ferramenta'?`<h3 class="secao">${i.tipo==='filme'?'Onde assistir':'Onde encontrar'}</h3>${ondeHTML(i,'passo')}`:''}
