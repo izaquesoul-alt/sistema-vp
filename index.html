@@ -1265,6 +1265,7 @@ async function abaEncerramento(el, c){
 
 
 /* ---------- Devocional VP (mensagens do dia) ---------- */
+const isoLocal = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const diaDevocional = (d = new Date()) => Math.min(d.getDate(), 30);
 function ytId(u){ if(!u) return null; const m = String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : null; }
 function videoHTML(u){ const id = ytId(u); if (id) return `<div style="position:relative;padding-top:56.25%;border-radius:12px;overflow:hidden;margin-top:10px"><iframe src="https://www.youtube-nocookie.com/embed/${id}" style="position:absolute;inset:0;width:100%;height:100%;border:0" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>`; return u ? `<a class="btn sec" style="margin-top:10px" target="_blank" rel="noopener" href="${esc(u)}">▶ Assistir o vídeo</a>` : ''; }
@@ -1274,17 +1275,18 @@ const iconesMsg = x => [x.texto?'📝':'', x.audio_path?'🎧':'', x.video_url?'
 async function coachDevocional(m, area){
   const { data: ms } = await sb.from('mensagens').select('id,area,dia,titulo,texto,audio_path,video_url').order('dia');
   const lista = ms || [];
+  const { data: dvs } = await sb.from('dv_devocionais').select('area,dia,titulo').eq('nivel',1).order('dia');
+  const base = dvs || [];
   if (!area) {
     const { data: lidas } = await sb.from('mensagens_lidas').select('user_id,lida_em').gte('lida_em', new Date(Date.now()-7*86400e3).toISOString().slice(0,10));
-    m.innerHTML = `<h1>Devocional VP</h1><p class="muted" style="margin-top:-4px">Mensagens diárias para cada área da vida. O coachee recebe, todo dia, a mensagem do dia (1 a 30) das <b>3 áreas que ele está trabalhando</b>. Se as áreas mudarem, as mensagens mudam junto. Fica aberto para todos os coachees; o <b>aviso diário às 7h</b> é opcional e só vai para quem aceitar no painel.</p>
-    <div class="info-box small" style="margin-bottom:14px">Hoje é o <b>dia ${diaDevocional()}</b> do devocional (no dia 31, repete o 30). Nos últimos 7 dias, os coachees abriram mensagens <b>${(lidas||[]).length}</b> vez(es).</div>
-    ${GRUPOS.map(g=>`<h3 style="color:${g.cor};margin-top:18px">${g.nome}</h3><div class="grid g3">${g.areas.map(a=>{ const n = lista.filter(x=>x.area===a).length; return `<a class="card coachee-card" href="#/devocional/${a}" style="text-decoration:none;border-left:5px solid ${g.cor}"><div class="linha espaco"><b>${AREAS[a]}</b><span class="chip ${n===30?'ok':''}">${n} de 30</span></div><div class="barra" style="margin-top:8px"><i style="width:${Math.round(n/30*100)}%;background:${g.cor}"></i></div></a>`; }).join('')}</div>`).join('')}`;
+    m.innerHTML = `<h1>Devocional VP</h1><p class="muted" style="margin-top:-4px">Os <b>360 devocionais do app Devocional VP</b> (30 por área) já estão no SVP. Cada coachee recebe, todo dia, o devocional das <b>3 áreas que ele está trabalhando</b>: cada área começa no dia 1 quando é escolhida e segue por 30 dias. Aqui você pode acrescentar um <b>recado seu</b> (texto, áudio ou vídeo) a qualquer dia, e ele aparece logo abaixo do devocional. Fica aberto para todos os coachees; o <b>aviso diário às 7h</b> é opcional e só vai para quem aceitar no painel.</p>
+    ${GRUPOS.map(g=>`<h3 style="color:${g.cor};margin-top:18px">${g.nome}</h3><div class="grid g3">${g.areas.map(a=>{ const nb = base.filter(x=>x.area===a).length, n = lista.filter(x=>x.area===a).length; return `<a class="card coachee-card" href="#/devocional/${a}" style="text-decoration:none;border-left:5px solid ${g.cor}"><div class="linha espaco"><b>${AREAS[a]}</b><span class="chip ${nb===30?'ok':''}">${nb} de 30 prontos</span></div><div class="small muted" style="margin-top:6px">${n?`🎙️ ${n} recado(s) seu(s)`:'Sem recados seus'}</div></a>`; }).join('')}</div>`).join('')}`;
     return;
   }
   const da = lista.filter(x=>x.area===area);
-  m.innerHTML = `<a href="#/devocional" class="small muted">← Devocional</a><div class="linha espaco" style="margin:4px 0 6px"><h1 style="margin:0">${AREAS[area]}</h1><span class="chip">${da.length} de 30 dias</span></div>
-    <p class="small muted">${esc(AREA_INFO[area]?.o||'')}</p><p class="small">📝 texto · 🎧 áudio · 🎬 vídeo. Clique em um dia para escrever, gravar ou colar o link.</p>
-    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">${Array.from({length:30},(_,k)=>k+1).map(d=>{ const x = da.find(y=>y.dia===d); return `<div class="card coachee-card" data-dia="${d}" style="padding:12px;${x?`border-left:4px solid ${corDa(area)}`:'opacity:.75'}"><div class="linha espaco"><b>Dia ${d}</b><span>${x?iconesMsg(x):'＋'}</span></div><div class="small muted" style="margin-top:4px;min-height:18px">${x?esc(x.titulo||(x.texto||'').slice(0,40)):'vazio'}</div></div>`; }).join('')}</div>`;
+  m.innerHTML = `<a href="#/devocional" class="small muted">← Devocional</a><div class="linha espaco" style="margin:4px 0 6px"><h1 style="margin:0">${AREAS[area]}</h1><span class="chip">${da.length} recado(s) seu(s)</span></div>
+    <p class="small muted">${esc(AREA_INFO[area]?.o||'')}</p><p class="small">Cada dia já tem o devocional do app Devocional VP. Clique em um dia para acrescentar um recado seu: 📝 texto · 🎧 áudio · 🎬 vídeo.</p>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">${Array.from({length:30},(_,k)=>k+1).map(d=>{ const x = da.find(y=>y.dia===d); return `<div class="card coachee-card" data-dia="${d}" style="padding:12px;${x?`border-left:4px solid ${corDa(area)}`:''}"><div class="linha espaco"><b>Dia ${d}</b><span>${x?iconesMsg(x):'＋'}</span></div><div class="small" style="margin-top:4px;min-height:18px">${esc(base.find(y=>y.area===area&&y.dia===d)?.titulo||'—')}</div><div class="small muted" style="margin-top:4px">${x?'🎙️ com recado seu':'＋ recado'}</div></div>`; }).join('')}</div>`;
   $$('[data-dia]', m).forEach(c => c.onclick = () => editarMensagem(area, Number(c.dataset.dia), da.find(y=>y.dia===Number(c.dataset.dia))));
 }
 
@@ -1353,29 +1355,42 @@ function ligarConviteDevocional(m, me){
     const { error } = await sb.rpc('definir_devocional', { p: v }); if (error) return erro(error);
     toast(v ? 'Pronto! Você vai receber o aviso todo dia às 7h.' : 'Tudo bem! O devocional continua aqui para você abrir quando quiser.'); render(); }));
 }
-async function ceMensagem(m, me, diaParam){
-  const hoje = diaDevocional(); const dia = Math.min(Math.max(Number(diaParam)||hoje,1), 30);
-  const [{ data: focos }, { data: ms }] = await Promise.all([
-    sb.from('areas_foco').select('area').eq('coachee_id', me.id).order('ordem'),
-    sb.from('mensagens').select('*').eq('dia', dia),
-  ]);
+async function ceMensagem(m, me, voltarParam){
+  const voltar = Math.max(Number(voltarParam)||0, 0);
+  const { data: dv, error } = await sb.rpc('svp_devocional', { p_coachee: null, p_voltar: voltar });
+  if (error) return erro(error);
+  const itens = dv || [];
+  const { data: focos } = await sb.from('areas_foco').select('area').eq('coachee_id', me.id);
   const areas = (focos||[]).map(f=>f.area);
-  const doDia = areas.map(a => (ms||[]).find(x=>x.area===a)).filter(Boolean);
-  const { data: lidas } = await sb.from('mensagens_lidas').select('lida_em').order('lida_em', { ascending:false }).limit(400);
-  const dias = [...new Set((lidas||[]).map(l=>l.lida_em))]; let seq = 0; { let d = new Date(); for (;;) { const s = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; if (dias.includes(s)) { seq++; d.setDate(d.getDate()-1); } else break; } }
-  const cards = await Promise.all(doDia.map(async x => { const au = await urlAudio(x.audio_path); return `<div class="card" style="margin-bottom:14px;border-left:5px solid ${corDa(x.area)}">
-      <div class="small" style="font-weight:700;color:${corDa(x.area)}">${AREAS[x.area]}</div>
-      ${x.titulo?`<h2 style="margin:4px 0 6px">${esc(x.titulo)}</h2>`:''}${x.referencia?`<div class="small muted" style="margin-bottom:8px">${esc(x.referencia)}</div>`:''}
-      ${x.texto?`<div class="passo" style="font-size:16px">${esc(x.texto)}</div>`:''}
-      ${au?`<audio controls src="${au}" style="width:100%;margin-top:10px"></audio>`:''}
-      ${videoHTML(x.video_url)}</div>`; }));
+  // recado opcional do coach (texto, áudio ou vídeo) para a mesma área e o mesmo dia
+  const { data: recs } = areas.length ? await sb.from('mensagens').select('*').in('area', areas) : { data: [] };
+  const { data: lidas } = await sb.from('svp_dev_lidos').select('lida_em').order('lida_em', { ascending:false }).limit(400);
+  const dias = (lidas||[]).map(l=>l.lida_em); let seq = 0; { let d = new Date(); if (voltar===0 && itens.length) dias.push(isoLocal(d)); for (;;) { if (dias.includes(isoLocal(d))) { seq++; d.setDate(d.getDate()-1); } else break; } }
+  const par = s => (s||'').split(/\n\s*\n/).filter(x=>x.trim()).map(x=>`<p style="margin:0 0 10px">${esc(x.trim())}</p>`).join('');
+  const bloco = (rot, s) => s ? `<div style="margin-top:12px"><div class="small" style="font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)">${rot}</div><div style="margin-top:4px">${par(s)}</div></div>` : '';
+  const cards = await Promise.all(itens.map(async x => {
+    const rec = (recs||[]).find(r => r.area===x.area && r.dia===x.dia);
+    const au = rec ? await urlAudio(rec.audio_path) : null;
+    const cor = corDa(x.area);
+    const livro = x.livro_titulo ? `<div class="info-box small" style="margin-top:12px">📖 <b>Leitura indicada:</b> ${esc(x.livro_titulo)}${x.livro_autor?` · ${esc(x.livro_autor)}`:''} <a target="_blank" rel="noopener sponsored" href="https://www.amazon.com.br/s?k=${encodeURIComponent(x.livro_titulo+' '+(x.livro_autor||''))}&i=stripbooks&tag=${AMAZON_TAG}">Ver na Amazon ↗</a></div>` : '';
+    const recado = rec && (rec.texto || au || rec.video_url) ? `<div style="margin-top:14px;padding:12px;border-radius:10px;background:#fff7e6"><div class="small" style="font-weight:700">🎙️ Recado do seu coach</div>${rec.titulo?`<div style="font-weight:600;margin-top:4px">${esc(rec.titulo)}</div>`:''}${rec.texto?`<div style="margin-top:6px">${par(rec.texto)}</div>`:''}${au?`<audio controls src="${au}" style="width:100%;margin-top:8px"></audio>`:''}${videoHTML(rec.video_url)}</div>` : '';
+    if (!x.titulo) return `<div class="card vazio" style="margin-bottom:14px">${AREAS[x.area]}: devocional do dia ${x.dia} em preparação.</div>`;
+    return `<div class="card" style="margin-bottom:16px;border-left:5px solid ${cor}">
+      <div class="linha espaco"><div class="small" style="font-weight:700;color:${cor}">${AREAS[x.area]}</div><span class="chip">Dia ${x.dia} de 30</span></div>
+      <h2 style="margin:6px 0 10px">${esc(x.titulo)}</h2>
+      ${x.versiculo?`<div style="padding:12px 14px;border-radius:10px;background:#fbfaf6;font:500 17px Fraunces,serif">"${esc(x.versiculo)}"<div class="small muted" style="margin-top:6px;font-family:inherit">${esc(x.referencia||'')}</div></div>`:''}
+      <div style="margin-top:12px;font-size:16px">${par(x.texto)}</div>
+      ${bloco('✍️ Exercício', x.exercicio)}${bloco('✅ Tarefa do dia', x.tarefa)}
+      ${x.frase?`<div style="margin-top:14px;font:600 18px Fraunces,serif;color:${cor}">“${esc(x.frase)}”</div>`:''}
+      ${bloco('🙏 Oração', x.oracao)}${livro}${recado}</div>`; }));
+  const temAnterior = itens.some(x=>x.dia>1);
   m.innerHTML = `<div class="linha espaco"><h1 style="margin:0">🌅 Devocional</h1>${seq?`<span class="chip ok">🔥 ${seq} dia(s) seguido(s)</span>`:''}</div>
-    <div class="linha espaco" style="margin:10px 0 16px"><a class="btn sec mini ${dia<=1?'oculto':''}" href="#/mensagem/${dia-1}">← Dia ${dia-1}</a><b>Dia ${dia}${dia===hoje?' · hoje':''}</b><a class="btn sec mini ${dia>=hoje?'oculto':''}" href="#/mensagem/${dia+1}">Dia ${dia+1} →</a></div>
-    ${!areas.length ? '<div class="card vazio">As mensagens aparecem quando o seu coach definir as suas 3 áreas de foco.</div>' : cards.length ? cards.join('') : `<div class="card vazio">Ainda não há mensagem para o dia ${dia} nas suas áreas. Volte amanhã!</div>`}
-    <p class="small muted">As mensagens acompanham as áreas que você está trabalhando: ${areas.map(a=>AREAS[a]).join(', ') || '—'}.</p>
+    <div class="linha espaco" style="margin:10px 0 16px"><a class="btn sec mini ${temAnterior?'':'oculto'}" href="#/mensagem/${voltar+1}">← Dia anterior</a><b>${voltar===0?'Hoje':voltar===1?'Ontem':`${voltar} dias atrás`}</b><a class="btn sec mini ${voltar>0?'':'oculto'}" href="#/mensagem/${voltar-1}">${voltar===1?'Hoje':'Próximo dia'} →</a></div>
+    ${!areas.length ? '<div class="card vazio">O devocional aparece quando o seu coach definir as suas 3 áreas de foco.</div>' : cards.length ? cards.join('') : '<div class="card vazio">Nada para este dia.</div>'}
+    <p class="small muted">Um devocional por dia para cada área que você está trabalhando: ${areas.map(a=>AREAS[a]).join(', ') || '—'}. Cada área começa no dia 1 quando é escolhida e segue por 30 dias. Converse com o seu coach sobre o que tocar você.</p>
     ${conviteDevocional(me)}`;
   ligarConviteDevocional(m, me);
-  if (doDia.length) await sb.from('mensagens_lidas').upsert(doDia.map(x=>({ mensagem_id: x.id, user_id: S.user.id })), { onConflict:'user_id,mensagem_id,lida_em', ignoreDuplicates:true });
+  if (voltar===0 && itens.some(x=>x.titulo)) await sb.from('svp_dev_lidos').upsert({ user_id: S.user.id }, { onConflict:'user_id,lida_em', ignoreDuplicates:true });
 }
 
 /* ---------- Biblioteca ---------- */
